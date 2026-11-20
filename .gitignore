@@ -63,6 +63,7 @@ Desktop.ini
 !**/.env.example
 **/*service-account*.json
 **/*firebase-adminsdk*.json
+**/google_application_credentials.json
 **/*.jks
 **/*.keystore
 **/*.pem
