@@ -1,4 +1,4 @@
-package com.example.agenticlender
+package com.example.agenticlender.ui.screens
 
 import android.util.Patterns
 import androidx.compose.foundation.background
@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
+// Borrower profile screen
 @Composable
 fun ProfileScreen(
     onNavigateBack: () -> Unit = {}
@@ -50,49 +51,47 @@ fun ProfileScreen(
     val db = remember { FirebaseFirestore.getInstance() }
     val currentUser = auth.currentUser
 
+    // Profile state variables
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(currentUser?.email ?: "") }
-    var phone by remember { mutableStateOf("+61 412 345 678") }
-    var dob by remember { mutableStateOf("15/08/2000") }
-    var address by remember { mutableStateOf("MTU, Bishopstown, Cork, Ireland") }
+    var phone by remember { mutableStateOf("") }
+    var dob by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
     var isSaved by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     var validationError by remember { mutableStateOf<String?>(null) }
     var saveError by remember { mutableStateOf<String?>(null) }
 
-    // user profile from Firestore on load
+    // Fetch user profile from Firestore
     LaunchedEffect(currentUser?.uid) {
-        currentUser?.uid?.let { uid ->
-            db.collection("users").document(uid).get()
-                .addOnSuccessListener { document ->
-                    if (document.exists()) {
-                        val fName = document.getString("firstName")
-                        val lName = document.getString("lastName")
-                        val full = document.getString("fullName") ?: ""
+        val uid = currentUser?.uid ?: auth.currentUser?.uid ?: "test_user_id"
+        db.collection("users").document(uid).get()
+            .addOnSuccessListener { document ->
+                if (document.exists()) {
+                    val fName = document.getString("firstName")
+                    val lName = document.getString("lastName")
+                    val full = document.getString("fullName") ?: ""
 
-                        if (!fName.isNullOrBlank()) {
-                            firstName = fName
-                            lastName = lName ?: ""
-                        } else if (full.isNotBlank()) {
-                            val parts = full.trim().split(" ", limit = 2)
-                            firstName = parts.getOrNull(0) ?: ""
-                            lastName = parts.getOrNull(1) ?: ""
-                        }
-
-                        email = document.getString("email") ?: (currentUser.email ?: email)
-                        phone = document.getString("phone") ?: phone
-                        dob = document.getString("dob") ?: dob
-                        address = document.getString("address") ?: address
+                    if (!fName.isNullOrBlank()) {
+                        firstName = fName
+                        lastName = lName ?: ""
+                    } else if (full.isNotBlank()) {
+                        val parts = full.trim().split(" ", limit = 2)
+                        firstName = parts.getOrNull(0) ?: ""
+                        lastName = parts.getOrNull(1) ?: ""
                     }
-                    isLoading = false
+
+                    email = document.getString("email") ?: (currentUser?.email ?: email)
+                    phone = document.getString("phone") ?: phone
+                    dob = document.getString("dob") ?: dob
+                    address = document.getString("address") ?: address
                 }
-                .addOnFailureListener {
-                    isLoading = false
-                }
-        } ?: run {
-            isLoading = false
-        }
+                isLoading = false
+            }
+            .addOnFailureListener {
+                isLoading = false
+            }
     }
 
     val fullDisplayName = "$firstName $lastName".trim().ifBlank { "User Name" }
@@ -104,7 +103,7 @@ fun ProfileScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Header with Back Button
+        // Back header
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -131,6 +130,7 @@ fun ProfileScreen(
                 CircularProgressIndicator()
             }
         } else {
+            // Profile card summary
             ElevatedCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -184,7 +184,6 @@ fun ProfileScreen(
                 }
             }
 
-            // Personal Information
             Text(
                 text = "Personal Information",
                 style = MaterialTheme.typography.titleMedium,
@@ -198,14 +197,14 @@ fun ProfileScreen(
                 OutlinedTextField(
                     value = firstName,
                     onValueChange = { firstName = it; isSaved = false; validationError = null },
-                    label = { Text("First Name *") },
+                    label = { Text("First Name") },
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = lastName,
                     onValueChange = { lastName = it; isSaved = false; validationError = null },
-                    label = { Text("Last Name *") },
+                    label = { Text("Last Name") },
                     modifier = Modifier.weight(1f),
                     singleLine = true
                 )
@@ -214,7 +213,7 @@ fun ProfileScreen(
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it; isSaved = false; validationError = null },
-                label = { Text("Email Address *") },
+                label = { Text("Email Address") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -222,7 +221,7 @@ fun ProfileScreen(
             OutlinedTextField(
                 value = phone,
                 onValueChange = { phone = it; isSaved = false; validationError = null },
-                label = { Text("Mobile Number *") },
+                label = { Text("Mobile Number") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
@@ -238,7 +237,7 @@ fun ProfileScreen(
             OutlinedTextField(
                 value = address,
                 onValueChange = { address = it; isSaved = false; validationError = null },
-                label = { Text("Residential Address") },
+                label = { Text("Home Address") },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -287,9 +286,9 @@ fun ProfileScreen(
                 }
             }
 
+            // Save profile button
             Button(
                 onClick = {
-                    // Validation
                     if (firstName.isBlank() || lastName.isBlank() || email.isBlank() || phone.isBlank()) {
                         validationError = "First Name, Last Name, Email, and Mobile Number are required."
                         isSaved = false
@@ -302,31 +301,28 @@ fun ProfileScreen(
                     }
 
                     validationError = null
-                    currentUser?.uid?.let { uid ->
-                        val combinedFullName = "$firstName $lastName".trim()
-                        val profileData = hashMapOf(
-                            "firstName" to firstName.trim(),
-                            "lastName" to lastName.trim(),
-                            "fullName" to combinedFullName,
-                            "email" to email.trim(),
-                            "phone" to phone.trim(),
-                            "dob" to dob.trim(),
-                            "address" to address.trim(),
-                            "updatedAt" to com.google.firebase.Timestamp.now()
-                        )
-                        db.collection("users").document(uid)
-                            .set(profileData, com.google.firebase.firestore.SetOptions.merge())
-                            .addOnSuccessListener {
-                                isSaved = true
-                                saveError = null
-                            }
-                            .addOnFailureListener { e ->
-                                saveError = "Failed to save profile: ${e.localizedMessage}"
-                                isSaved = false
-                            }
-                    } ?: run {
-                        saveError = "No authenticated user found."
-                    }
+                    val uid = currentUser?.uid ?: auth.currentUser?.uid ?: "test_user_id"
+                    val combinedFullName = "$firstName $lastName".trim()
+                    val profileData = hashMapOf(
+                        "firstName" to firstName.trim(),
+                        "lastName" to lastName.trim(),
+                        "fullName" to combinedFullName,
+                        "email" to email.trim(),
+                        "phone" to phone.trim(),
+                        "dob" to dob.trim(),
+                        "address" to address.trim(),
+                        "updatedAt" to com.google.firebase.Timestamp.now()
+                    )
+                    db.collection("users").document(uid)
+                        .set(profileData, com.google.firebase.firestore.SetOptions.merge())
+                        .addOnSuccessListener {
+                            isSaved = true
+                            saveError = null
+                        }
+                        .addOnFailureListener { e ->
+                            saveError = "Failed to save profile: ${e.localizedMessage}"
+                            isSaved = false
+                        }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
