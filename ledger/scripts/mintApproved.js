@@ -3,6 +3,7 @@ const admin = require("firebase-admin"); //logs in to Firebase as the whole proj
 const path = require("path");
 const os = require("os");
 const hre = require("hardhat");
+const { toPropertyHash } = require("./propertyHash");
 
 // the key file lives outside the repo, FIREBASE_KEY_PATH can override the default spot
 const KEY_PATH = process.env.FIREBASE_KEY_PATH || path.join(os.homedir(), "dev", "keys", "benchodlender-service-account.json");
@@ -20,6 +21,12 @@ function isReadyToMint(application) {
   return application.ledger === undefined && application.ledgerError === undefined;
 }
 
+// readPropertyText returns the Eircode or property address, from the web form or the mobile app layout.
+function readPropertyText(application) {
+  const formData = application.applicationData || application;
+  return formData.eircode || formData.propertyAddress;
+}
+
 // findProblem returns a plain sentence when the application cannot be minted, otherwise null.
 function findProblem(application) {
   if (!application.underwriterDecision || !application.underwriterDecision.decidedBy) {
@@ -32,6 +39,9 @@ function findProblem(application) {
   if (!aiAssessment.assessment_hash) {
     return "AI engine gave no audit hash";
   }
+  if (!toPropertyHash(readPropertyText(application))) {
+    return "No property id on this application";
+  }
   return null;
 }
 
@@ -43,7 +53,7 @@ function toMintArguments(applicationId, application) {
     application.createdBy || application.borrowerUid,
     application.underwriterDecision.decidedBy,
     BANK_NAME,
-    formData.eircode || formData.propertyAddress,
+    toPropertyHash(readPropertyText(application)), //hash of the cleaned Eircode, no address goes on the chain
     Math.round(Number(formData.loanAmount)), //whole euro
     Number(formData.loanTermYears) * 12, //years to months
     application.aiAssessment.aprBasisPoints,

@@ -1,5 +1,6 @@
 const hre = require("hardhat");
 const path = require("path");
+const { toPropertyHash } = require("./propertyHash");
 
 const CONTRACT_ADDRESS = process.env.LOAN_NOTE_ADDRESS;
 const SAMPLE = path.join(__dirname, "..", "samples", "approvedApplication.json");
@@ -12,7 +13,7 @@ function toMintArguments(application) {
     application.createdBy, //firebase uid of the applicant
     application.approvedBy, //firebase uid of the underwriter
     application.bank,
-    applicationData.eircode,
+    toPropertyHash(applicationData.eircode), //hash of the cleaned Eircode, no address goes on the chain
     Math.round(Number(applicationData.loanAmount)), //whole euro
     Number(applicationData.loanTermYears) * 12, //years to months
     application.aiAssessment.aprBasisPoints, //decided by the AI engine
@@ -29,7 +30,7 @@ async function printLoan(loanNote, id) {
   console.log("  borrower:", loan.borrowerId);
   console.log("  approved by:", loan.underwriterId);
   console.log("  bank:", loan.bank);
-  console.log("  property:", loan.propertyId);
+  console.log("  property hash:", loan.propertyHash);
   console.log("  amount: €" + loan.loanAmount.toString());
   console.log("  term (months):", loan.termMonths.toString());
   console.log("  rate:", Number(loan.apr) / 100 + "%"); //375 becomes 3.75
