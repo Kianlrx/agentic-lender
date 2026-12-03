@@ -434,7 +434,7 @@ export default function ApplicationView({
                 // Green Mortgage: 0.25% off the APR for BER A1-B3, saved by the AI engine
                 ['Green Mortgage discount', application.aiAssessment.greenDiscountApplied == null ? null
                   : application.aiAssessment.greenDiscountApplied
-                    ? <span className="green-discount-badge">Applied (-{(application.aiAssessment.greenDiscountBps / 100).toFixed(2)}%)</span>
+                    ? <span className="green-discount-badge">Applied -{(application.aiAssessment.greenDiscountBps / 100).toFixed(2)}%</span>
                     : 'Not applied']
               ].map(([label, value]) => value == null ? null : (
                 <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
