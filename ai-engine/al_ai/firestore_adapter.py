@@ -215,6 +215,7 @@ def assessment_summary(result: CommitteeResult, assessment_id: str) -> dict:
             "assessment_hash": result.assessment_hash,          # ledger audit hash
             "aprBasisPoints": s.get("apr_basis_points"),        # ledger APR, 375 = 3.75%
             "greenDiscountBps": s.get("green_discount_bps"),
+            "greenDiscountApplied": bool(s.get("green_discount_applied")),  # true when the APR includes it
             "greenMortgageEligible": s.get("green_mortgage_eligible"),
             "recommendation": s.get("recommendation"), "underwriterOption": s.get("underwriter_option"),
             "riskRating": s.get("risk_rating"), "dti": s.get("dti"), "lti": s.get("lti"), "ltv": s.get("ltv"),

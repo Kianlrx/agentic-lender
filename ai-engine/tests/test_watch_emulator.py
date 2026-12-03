@@ -50,6 +50,7 @@ def test_assess_writes_summary_and_full_result(llm):
     assert watch.assess(app_id, CFG, llm).startswith("APPROVE_WITH_CONDITIONS")
     ai = stored(app_id)["aiAssessment"]
     assert ai["status"] == "assessed" and ai["aprBasisPoints"] == 340 and ai["greenDiscountBps"] == 25
+    assert ai["greenDiscountApplied"] is True
     assert ai["assessedAt"] is not None and len(ai["assessment_hash"]) == 64
 
     # the hash can be recomputed from the stored full result (ledger verifyAudit)
