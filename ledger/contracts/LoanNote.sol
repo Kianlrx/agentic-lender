@@ -2,21 +2,23 @@
 pragma solidity ^0.8.19;
 
 // LoanNote is the on-chain record of every approved mortgage.
-// It does no calculations: the AI engine works out the APR and the green discount,
-// the underwriter approves, and this contract checks the record and saves it for good.
+// It does no calculations: the artificial intelligence engine works out the annual percentage rate
+// and the green discount, the underwriter approves, and this contract checks the record and saves it permanently.
+// The property is stored only as a hash, so no address is stored on the chain.
+// The watcher cleans the eircode and hashes it before calling this contract.
 contract LoanNote {
     // Loan is one approved mortgage, as recorded on the ledger.
     struct Loan {
-        string applicationId; // the firestore document id of the application
-        string borrowerId; // firebase uid of the applicant
-        string underwriterId; // firebase uid of the staff member who approved it
+        string applicationId; // the Firestore document identifier of the application
+        string borrowerId; // Firebase user identifier of the applicant
+        string underwriterId; // Firebase user identifier of the staff member who approved it
         string bank; // the lender
-        string propertyId; // the eircode, stored without spaces and in capitals
+        bytes32 propertyHash; // the keccak256 hash of the eircode (no spaces, capitals), so no address is stored on the chain
         uint256 loanAmount; // in whole euro
         uint256 termMonths; // how long the loan runs, in months
-        uint256 apr; // in basis points, 475 = 4.75%. decided by the AI engine
-        string berRating; // kept as a record only, the discount is already in the apr
-        bytes32 auditHash; // fingerprint of the AI assessment, proves it was not edited later
+        uint256 apr; // annual percentage rate in basis points, 475 = 4.75%. decided by the artificial intelligence engine
+        string berRating; // building energy rating, kept as a record only, the discount is already in the apr
+        bytes32 auditHash; // fingerprint of the artificial intelligence assessment, proves it was not edited later
         uint256 timestamp; // when it was recorded
         bool isActive; // true until the loan is closed (paid off or the house is sold)
     }
@@ -36,8 +38,8 @@ contract LoanNote {
     // anti-fraud: which loan each application became (0 = not minted yet)
     mapping(bytes32 => uint256) public loanForApplication;
 
-    event LoanMinted(uint256 loanId, string applicationId, string propertyId, uint256 amount, uint256 apr, bytes32 auditHash);
-    event LoanClosed(uint256 loanId, string propertyId);
+    event LoanMinted(uint256 loanId, string applicationId, bytes32 propertyHash, uint256 amount, uint256 apr, bytes32 auditHash);
+    event LoanClosed(uint256 loanId, bytes32 propertyHash);
 
     // the wallet that deploys the contract becomes the owner.
     constructor() {
@@ -56,7 +58,7 @@ contract LoanNote {
         string memory _borrowerId,
         string memory _underwriterId,
         string memory _bank,
-        string memory _propertyId,
+        bytes32 _propertyHash,
         uint256 _loanAmount,
         uint256 _termMonths,
         uint256 _apr,
@@ -80,10 +82,8 @@ contract LoanNote {
         require(loanForApplication[applicationKey] == 0, "Application already minted");
 
         // anti-fraud: only one active mortgage per property
-        string memory cleanPropertyId = normaliseEircode(_propertyId);
-        require(bytes(cleanPropertyId).length > 0, "Property ID is required");
-        bytes32 propertyKey = keccak256(bytes(cleanPropertyId));
-        require(activeLoanOnProperty[propertyKey] == 0, "Property already has an active loan");
+        require(_propertyHash != bytes32(0), "Property hash is required");
+        require(activeLoanOnProperty[_propertyHash] == 0, "Property already has an active loan");
 
         loanCount++; //loan ids start at 1
         loans[loanCount] = Loan({
@@ -91,7 +91,7 @@ contract LoanNote {
             borrowerId: _borrowerId,
             underwriterId: _underwriterId,
             bank: _bank,
-            propertyId: cleanPropertyId,
+            propertyHash: _propertyHash,
             loanAmount: _loanAmount,
             termMonths: _termMonths,
             apr: _apr,
@@ -100,10 +100,10 @@ contract LoanNote {
             timestamp: block.timestamp,
             isActive: true
         });
-        activeLoanOnProperty[propertyKey] = loanCount;
+        activeLoanOnProperty[_propertyHash] = loanCount;
         loanForApplication[applicationKey] = loanCount;
 
-        emit LoanMinted(loanCount, _applicationId, cleanPropertyId, _loanAmount, _apr, _auditHash);
+        emit LoanMinted(loanCount, _applicationId, _propertyHash, _loanAmount, _apr, _auditHash);
         return loanCount;
     }
 
@@ -114,8 +114,8 @@ contract LoanNote {
         require(loan.isActive, "Loan is not active");
 
         loan.isActive = false;
-        activeLoanOnProperty[keccak256(bytes(loan.propertyId))] = 0;
-        emit LoanClosed(_loanId, loan.propertyId);
+        activeLoanOnProperty[loan.propertyHash] = 0;
+        emit LoanClosed(_loanId, loan.propertyHash);
     }
 
     // verifyAudit checks an AI assessment against the one recorded at minting.
@@ -127,32 +127,5 @@ contract LoanNote {
     // getLoan lets anyone look up a loan note by its id.
     function getLoan(uint256 _loanId) public view returns (Loan memory) {
         return loans[_loanId];
-    }
-
-    // normaliseEircode removes spaces and makes letters capitals,
-    // so "d02 x285" and "D02X285" count as the same house.
-    function normaliseEircode(string memory _eircode) public pure returns (string memory) {
-        bytes memory input = bytes(_eircode);
-        bytes memory output = new bytes(input.length);
-        uint256 length = 0;
-
-        for (uint256 i = 0; i < input.length; i++) {
-            bytes1 character = input[i];
-            if (character == " ") {
-                continue; //skip spaces
-            }
-            if (character >= "a" && character <= "z") {
-                character = bytes1(uint8(character) - 32); //lowercase to capital
-            }
-            output[length] = character;
-            length++;
-        }
-
-        // cut the unused space off the end
-        bytes memory trimmed = new bytes(length);
-        for (uint256 i = 0; i < length; i++) {
-            trimmed[i] = output[i];
-        }
-        return string(trimmed);
     }
 }

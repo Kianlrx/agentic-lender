@@ -3,11 +3,25 @@ const admin = require("firebase-admin"); //logs in to Firebase as the whole proj
 const path = require("path");
 const os = require("os");
 const hre = require("hardhat");
+const { toPropertyHash } = require("./propertyHash");
 
 // the key file lives outside the repo, FIREBASE_KEY_PATH can override the default spot
 const KEY_PATH = process.env.FIREBASE_KEY_PATH || path.join(os.homedir(), "dev", "keys", "benchodlender-service-account.json");
 const CONTRACT_ADDRESS = process.env.LOAN_NOTE_ADDRESS;
 const BANK_NAME = "Agentic Lender Bank";
+
+// terminal colour codes, every message ends with COLOUR_RESET so the colour does not leak
+const COLOUR_GREEN = "\x1b[32m";
+const COLOUR_YELLOW = "\x1b[33m";
+const COLOUR_RED = "\x1b[31m";
+const COLOUR_DIM_GREY = "\x1b[90m";
+const COLOUR_RESET = "\x1b[0m";
+const ACTIVE_LOAN_REASON = "Property already has an active loan"; //the contract's own wording
+
+// printResult prints a coloured message after a blank line, so each application stands out.
+function printResult(colour, message) {
+  console.log("\n" + colour + message + COLOUR_RESET);
+}
 
 // logs in with the service account key and returns the database.
 function connectToFirebase() {
@@ -18,6 +32,12 @@ function connectToFirebase() {
 // this function is true when the application has no ledger result or ledger error saved yet.
 function isReadyToMint(application) {
   return application.ledger === undefined && application.ledgerError === undefined;
+}
+
+// readPropertyText returns the Eircode or property address, from the web form or the mobile app layout.
+function readPropertyText(application) {
+  const formData = application.applicationData || application;
+  return formData.eircode || formData.propertyAddress;
 }
 
 // findProblem returns a plain sentence when the application cannot be minted, otherwise null.
@@ -32,6 +52,9 @@ function findProblem(application) {
   if (!aiAssessment.assessment_hash) {
     return "AI engine gave no audit hash";
   }
+  if (!toPropertyHash(readPropertyText(application))) {
+    return "No property id on this application";
+  }
   return null;
 }
 
@@ -43,7 +66,7 @@ function toMintArguments(applicationId, application) {
     application.createdBy || application.borrowerUid,
     application.underwriterDecision.decidedBy,
     BANK_NAME,
-    formData.eircode || formData.propertyAddress,
+    toPropertyHash(readPropertyText(application)), //hash of the cleaned Eircode, no address goes on the chain
     Math.round(Number(formData.loanAmount)), //whole euro
     Number(formData.loanTermYears) * 12, //years to months
     application.aiAssessment.aprBasisPoints,
@@ -58,7 +81,7 @@ async function mintApplication(loanNote, document) {
   const reason = findProblem(application);
   if (reason) {
     await document.ref.update({ ledgerError: reason });
-    console.log("Not minted: " + document.id + " - " + reason);
+    printResult(COLOUR_YELLOW, "Skipped application " + document.id + ": " + reason + ", so nothing was put on the blockchain.");
     return;
   }
 
@@ -73,11 +96,13 @@ async function mintApplication(loanNote, document) {
         mintedAt: admin.firestore.FieldValue.serverTimestamp(),
       },
     });
-    console.log("Minted loan #" + loanId + " for " + document.id);
+    const shortHash = transaction.hash.slice(0, 10); //first 10 characters are enough to recognise it
+    printResult(COLOUR_GREEN, "Done: application " + document.id + " is now loan #" + loanId + " on the blockchain (transaction " + shortHash + ").");
   } catch (error) {
     const rejection = error.reason || error.message;
     await document.ref.update({ ledgerError: rejection });
-    console.log("Rejected: " + document.id + " - " + rejection);
+    const plainReason = rejection.includes(ACTIVE_LOAN_REASON) ? "This property already has an active loan" : rejection;
+    printResult(COLOUR_RED, "Blockchain refused application " + document.id + ": " + plainReason + ". Nothing was recorded.");
   }
 }
 
@@ -91,7 +116,7 @@ async function main() {
   const [bank] = await hre.ethers.getSigners(); //account 0 is the bank
   const loanNote = await hre.ethers.getContractAt("LoanNote", CONTRACT_ADDRESS, bank);
   let queue = Promise.resolve(); //mints wait in line so loan numbers stay in order
-  console.log("Watching for approved applications...");
+  console.log(COLOUR_DIM_GREY + "Watching for approved applications. Waiting for an underwriter to approve one." + COLOUR_RESET);
 
   database.collection("applications").where("status", "==", "Approved").onSnapshot(
     (snapshot) => {
@@ -102,11 +127,11 @@ async function main() {
         queue = queue.then(() => mintApplication(loanNote, change.doc));
       });
     },
-    (error) => console.error("Firebase listener failed:", error.message)
+    (error) => console.error(COLOUR_RED + "Firebase listener failed: " + error.message + COLOUR_RESET)
   );
 }
 
 main().catch((error) => {
-  console.error(error);
+  console.error(COLOUR_RED + (error.stack || error) + COLOUR_RESET);
   process.exitCode = 1;
 });
