@@ -101,6 +101,7 @@ def test_green_apr_in_summary_and_hash(doc):
     assert s["ltv"] == pytest.approx(300_000 / 380_000, abs=1e-4)  # estimate is above asking
     assert s["apr_basis_points"] == 340 and s["apr_pct"] == 3.40  # 365 band - 25 green
     assert s["green_discount_bps"] == 25 and s["green_mortgage_eligible"] is True
+    assert s["green_discount_applied"] is True
     assert s["recommendation"] == "APPROVE_WITH_CONDITIONS" and s["risk_rating"] == "LOW"
     assert len(result.assessment_hash) == 64                     # fits the ledger's bytes32
 
@@ -109,6 +110,7 @@ def test_no_green_discount_for_d1(doc):
     form(doc)["ber"] = "D1"
     s = run(doc).summary
     assert s["green_discount_bps"] == 0 and s["apr_basis_points"] in (365, 385)
+    assert s["green_discount_applied"] is False
 
 
 def test_exempt_or_pending_ber_is_not_sent_to_valuation_model(doc):

@@ -223,12 +223,14 @@ The engine reads `applications/{applicationId}` and optional `settings/riskThres
 
 ```json
 { "status": "assessed", "assessmentId": "...", "assessment_hash": "64 hex chars",
-  "aprBasisPoints": 340, "greenDiscountBps": 25, "greenMortgageEligible": true,
+  "aprBasisPoints": 340, "greenDiscountBps": 25, "greenDiscountApplied": true, "greenMortgageEligible": true,
   "recommendation": "APPROVE_WITH_CONDITIONS", "underwriterOption": "Conditionally Approve",
   "riskRating": "LOW", "dti": 0.25, "lti": 2.84, "ltv": 0.79, "disclaimer": "...", "assessedAt": "..." }
 ```
 
-`aprBasisPoints` and `assessment_hash` are the names `ledger/scripts/mintDemo.js` reads. Applications
+`aprBasisPoints` and `assessment_hash` are the names `ledger/scripts/mintDemo.js` reads.
+`greenDiscountApplied` is true only when the 0.25% Green Mortgage discount (BER A1-B3) is in the APR;
+`greenMortgageEligible` can be true while no discount is applied (for example LTV above the rate card). Applications
 without consent get `{"status": "not_assessed"}` and failures get `{"status": "error"}`, so they are not
 retried forever. The engine never changes `status`: approving is the underwriter's job.
 
