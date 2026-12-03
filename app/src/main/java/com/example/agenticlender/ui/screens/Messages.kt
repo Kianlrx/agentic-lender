@@ -178,7 +178,9 @@ fun MessageScreen() {
         // Security Info Banner
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
         ) {
             Row(
                 modifier = Modifier.padding(12.dp),
@@ -194,7 +196,8 @@ fun MessageScreen() {
                 Text(
                     text = "Messages are end-to-end encrypted & linked to Application ID $activeApplicationId.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -210,8 +213,8 @@ fun MessageScreen() {
         ) {
             items(messages) { msg ->
                 val alignment = if (msg.isFromUser) Alignment.End else Alignment.Start
-                val bgColor = if (msg.isFromUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                val textColor = if (msg.isFromUser) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                val bgColor = if (msg.isFromUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
+                val textColor = if (msg.isFromUser) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -219,7 +222,7 @@ fun MessageScreen() {
                 ) {
                     Surface(
                         color = bgColor,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.widthIn(max = 280.dp)
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
@@ -249,7 +252,7 @@ fun MessageScreen() {
                             Text(
                                 text = msg.timestamp,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = textColor.copy(alpha = 0.7f),
+                                color = textColor.copy(alpha = 0.8f),
                                 modifier = Modifier.align(Alignment.End)
                             )
                         }

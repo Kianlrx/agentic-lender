@@ -14,8 +14,5 @@
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^6.1.2",
     "hardhat": "^2.22.0"
-  },
-  "dependencies": {
-    "firebase-admin": "^13.10.0"
   }
 }

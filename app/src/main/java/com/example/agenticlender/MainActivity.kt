@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -26,11 +27,24 @@ import com.example.agenticlender.navigation.Screen
 import com.example.agenticlender.navigation.navItems
 import com.example.agenticlender.ui.screens.*
 import com.example.agenticlender.ui.theme.AgenticLenderTheme
+import com.example.agenticlender.ui.viewmodel.ApplicationViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
+        if (auth.currentUser == null) {
+            auth.signInAnonymously()
+                .addOnFailureListener {
+                    auth.signInWithEmailAndPassword("test.borrower@agenticlender.com", "password123")
+                        .addOnFailureListener {
+                            auth.createUserWithEmailAndPassword("test.borrower@agenticlender.com", "password123")
+                        }
+                }
+        }
+
         setContent {
             AgenticLenderTheme(darkTheme = com.example.agenticlender.ui.theme.ThemeState.isDarkTheme.value) {
                 MainFunction()
@@ -44,6 +58,7 @@ fun MainFunction(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val applicationViewModel: ApplicationViewModel = viewModel()
 
     val authRoutes = listOf(
         Screen.LandingScreen.route,
@@ -55,6 +70,36 @@ fun MainFunction(modifier: Modifier = Modifier) {
     )
     val showBottomBar = currentRoute != null && currentRoute !in authRoutes
 
+    fun isTabSelected(currentRoute: String?, tabRoute: String): Boolean {
+        if (currentRoute == null) return false
+        return when (tabRoute) {
+            Screen.UserDashboard.route -> currentRoute == Screen.UserDashboard.route
+            Screen.ApplicationScreen.route -> currentRoute in listOf(
+                Screen.ApplicationScreen.route,
+                Screen.PersonalDetailsScreen.route,
+                Screen.EmploymentAndIncomeScreen.route,
+                Screen.DebtsAndCommitmentsScreen.route,
+                Screen.DepositAndAssetsScreen.route,
+                Screen.LoanRequestScreen.route,
+                Screen.PropertyDetailsScreen.route,
+                Screen.DocumentUploadScreen.route,
+                Screen.ConsentAndDeclarationsScreen.route,
+                Screen.ReviewApplicationScreen.route
+            )
+            Screen.DocumentsScreen.route -> currentRoute == Screen.DocumentsScreen.route
+            Screen.MessageScreen.route -> currentRoute == Screen.MessageScreen.route
+            Screen.MoreScreen.route -> currentRoute in listOf(
+                Screen.MoreScreen.route,
+                Screen.ProfileScreen.route,
+                Screen.SettingsScreen.route,
+                Screen.HelpScreen.route,
+                Screen.PaymentScreen.route,
+                Screen.ApplicationTrackerScreen.route
+            )
+            else -> currentRoute == tabRoute
+        }
+    }
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
@@ -64,11 +109,11 @@ fun MainFunction(modifier: Modifier = Modifier) {
                     tonalElevation = 8.dp
                 ) {
                     navItems.forEach { item ->
-                        val isSelected = currentRoute == item.route
+                        val isSelected = isTabSelected(currentRoute, item.route)
                         NavigationBarItem(
                             selected = isSelected,
                             onClick = {
-                                if (!isSelected) {
+                                if (currentRoute != item.route) {
                                     navController.navigate(item.route) {
                                         popUpTo(Screen.UserDashboard.route) {
                                             saveState = true
@@ -187,8 +232,15 @@ fun MainFunction(modifier: Modifier = Modifier) {
                     onNavigateToPayment = { navController.navigate(Screen.PaymentScreen.route) }
                 )
             }
+            composable(Screen.ApplicationTrackerScreen.route) {
+                ApplicationTrackerScreen(
+                    viewModel = applicationViewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
             composable(Screen.ApplicationScreen.route) {
                 ApplicationScreen(
+                    viewModel = applicationViewModel,
                     onNavigateToPersonalDetails = { navController.navigate(Screen.PersonalDetailsScreen.route) },
                     onNavigateToEmployment = { navController.navigate(Screen.EmploymentAndIncomeScreen.route) },
                     onNavigateToDebtsAndCommitments = { navController.navigate(Screen.DebtsAndCommitmentsScreen.route) },
@@ -203,6 +255,7 @@ fun MainFunction(modifier: Modifier = Modifier) {
             }
             composable(Screen.ReviewApplicationScreen.route) {
                 ReviewApplicationScreen(
+                    viewModel = applicationViewModel,
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToConsent = { navController.navigate(Screen.ConsentAndDeclarationsScreen.route) },
                     onEditPersonalDetails = { navController.navigate(Screen.PersonalDetailsScreen.route) },
@@ -214,7 +267,15 @@ fun MainFunction(modifier: Modifier = Modifier) {
                     onEditDocuments = { navController.navigate(Screen.DocumentUploadScreen.route) }
                 )
             }
-            composable(Screen.DocumentsScreen.route) { DocumentsScreen() }
+            composable(Screen.DocumentsScreen.route) {
+                DocumentsScreen(
+                    onNavigateBack = {
+                        if (navController.previousBackStackEntry != null) {
+                            navController.popBackStack()
+                        }
+                    }
+                )
+            }
             composable(Screen.MessageScreen.route) { MessageScreen() }
             composable(Screen.MoreScreen.route) {
                 MoreScreen(
@@ -223,6 +284,7 @@ fun MainFunction(modifier: Modifier = Modifier) {
                     onNavigateToSettings = { navController.navigate(Screen.SettingsScreen.route) },
                     onNavigateToHelp = { navController.navigate(Screen.HelpScreen.route) },
                     onNavigateToPayment = { navController.navigate(Screen.PaymentScreen.route) },
+                    onNavigateToTracker = { navController.navigate(Screen.ApplicationTrackerScreen.route) },
                     onLogout = {
                         navController.navigate(Screen.LandingScreen.route) {
                             popUpTo(Screen.UserDashboard.route) { inclusive = true }
@@ -231,54 +293,71 @@ fun MainFunction(modifier: Modifier = Modifier) {
                 )
             }
             composable(Screen.ProfileScreen.route) { ProfileScreen(onNavigateBack = { navController.popBackStack() }) }
-            composable(Screen.SettingsScreen.route) { SettingsScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(Screen.SettingsScreen.route) {
+                SettingsScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onLogout = {
+                        navController.navigate(Screen.LandingScreen.route) {
+                            popUpTo(Screen.UserDashboard.route) { inclusive = true }
+                        }
+                    }
+                )
+            }
             composable(Screen.HelpScreen.route) { HelpScreen(onNavigateBack = { navController.popBackStack() }) }
             composable(Screen.PaymentScreen.route) { PaymentScreen(onNavigateBack = { navController.popBackStack() }) }
 
             composable(Screen.PersonalDetailsScreen.route) {
                 PersonalDetailsScreen(
+                    viewModel = applicationViewModel,
                     onNavigateNext = { navController.navigate(Screen.EmploymentAndIncomeScreen.route) },
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.EmploymentAndIncomeScreen.route) {
                 EmploymentAndIncomeScreen(
+                    viewModel = applicationViewModel,
                     onNavigateNext = { navController.navigate(Screen.DebtsAndCommitmentsScreen.route) },
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.DebtsAndCommitmentsScreen.route) {
                 DebtsAndCommitmentsScreen(
+                    viewModel = applicationViewModel,
                     onNavigateNext = { navController.navigate(Screen.DepositAndAssetsScreen.route) },
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.DepositAndAssetsScreen.route) {
                 DepositAndAssetsScreen(
+                    viewModel = applicationViewModel,
                     onNavigateNext = { navController.navigate(Screen.LoanRequestScreen.route) },
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.LoanRequestScreen.route) {
                 LoanRequestScreen(
+                    viewModel = applicationViewModel,
                     onNavigateNext = { navController.navigate(Screen.PropertyDetailsScreen.route) },
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.PropertyDetailsScreen.route) {
                 PropertyDetailsScreen(
+                    viewModel = applicationViewModel,
                     onNavigateNext = { navController.navigate(Screen.DocumentUploadScreen.route) },
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.DocumentUploadScreen.route) {
                 DocumentUploadScreen(
+                    viewModel = applicationViewModel,
                     onNavigateNext = { navController.navigate(Screen.ConsentAndDeclarationsScreen.route) },
                     onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(Screen.ConsentAndDeclarationsScreen.route) {
                 ConsentAndDeclarationsScreen(
+                    viewModel = applicationViewModel,
                     onSubmitApplication = {
                         navController.navigate(Screen.UserDashboard.route) {
                             popUpTo(Screen.UserDashboard.route) { inclusive = true }

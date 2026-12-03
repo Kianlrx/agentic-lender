@@ -24,6 +24,7 @@ build/
 # Local configuration files (sdk path, secrets, etc.)
 local.properties
 secrets.properties
+google-services.json
 *.local
 
 # Visual Studio Code files

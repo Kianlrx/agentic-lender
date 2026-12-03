@@ -25,6 +25,7 @@ sealed class Screen(val route: String) {
     object SettingsScreen : Screen("Settings")
     object HelpScreen : Screen("Help")
     object PaymentScreen : Screen("Payment")
+    object ApplicationTrackerScreen : Screen("ApplicationTracker")
     object PersonalDetailsScreen : Screen("PersonalDetails")
     object EmploymentAndIncomeScreen : Screen("EmploymentAndIncome")
     object DebtsAndAssetsScreen : Screen("DebtsAndAssets")

@@ -64,6 +64,7 @@ Desktop.ini
 **/*service-account*.json
 **/*firebase-adminsdk*.json
 **/google_application_credentials.json
+**/google-services.json
 **/*.jks
 **/*.keystore
 **/*.pem
