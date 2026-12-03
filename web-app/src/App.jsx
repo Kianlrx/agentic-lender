@@ -326,8 +326,12 @@ export default function App() {
       ) : null}
 
       {user ? (
-        <main className="app-content">
-          <header className="app-header">
+        <div className="app-shell">
+          <aside className="app-sidebar">
+            <div className="app-brand">
+              <img src="/favicon.png" alt="" />
+              <span>Agentic Lender</span>
+            </div>
             <nav aria-label="Main navigation" className="app-navigation">
               {[
                 ['pipeline', 'Pipeline'],
@@ -376,8 +380,12 @@ export default function App() {
                 </a>
               ))}
             </nav>
-            <button type="button" onClick={handleSignOut} className="sign-out-button">Sign out</button>
-          </header>
+            <div className="sidebar-footer">
+              <span className="sidebar-user" title={user.email || ''}>{user.email}</span>
+              <button type="button" onClick={handleSignOut} className="sign-out-button">Sign out</button>
+            </div>
+          </aside>
+          <main className="app-content">
           {authError ? <p role="alert" className="error-message">{authError}</p> : null}
 
           {page === 'application' ? (
@@ -536,7 +544,8 @@ export default function App() {
               </form>
             </section>
           ) : null}
-        </main>
+          </main>
+        </div>
       ) : null}
     </div>
   );

@@ -323,12 +323,71 @@
   --panel-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
 }
 
-.app-content {
-  box-sizing: border-box;
-  width: min(100%, 920px);
+.app-shell {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
   min-height: 100vh;
+}
+
+.app-shell *,
+.app-shell *::before,
+.app-shell *::after {
+  box-sizing: border-box;
+}
+
+/* full-height sidebar: brand, nav, account at the bottom */
+.app-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 20px 16px 16px;
+  border-right: 1px solid var(--border);
+  background: var(--panel-bg);
+}
+
+.app-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+  padding: 0 8px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.app-brand img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.sidebar-user {
+  overflow: hidden;
+  padding: 0 8px;
+  color: var(--muted-text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-content {
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
   margin: 0 auto;
-  padding: 2rem clamp(1.25rem, 4vw, 2.5rem);
+  padding: 40px 40px 64px;
 }
 
 .app-content *,
@@ -392,21 +451,12 @@
   border-color: var(--border);
 }
 
-.app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border);
-}
-
 .sign-out-button {
   flex: 0 0 auto;
-  min-height: 40px;
+  min-height: 36px;
   padding: 8px 12px;
   border: 1px solid var(--border);
+  text-align: left;
   border-radius: var(--control-radius);
   background: transparent;
   color: var(--muted-text);
@@ -423,17 +473,17 @@
 
 .app-navigation {
   display: flex;
-  align-items: center;
-  gap: 4px;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .navigation-link {
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 12px;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 8px;
   border: 1px solid transparent;
   border-radius: var(--control-radius);
   background: transparent;
@@ -455,9 +505,12 @@
 }
 
 .navigation-link.is-active {
-  border-color: var(--border);
-  background: var(--panel-raised);
-  color: var(--link);
+  background: var(--muted-bg);
+  color: var(--text);
+}
+
+.navigation-link.is-active .navigation-icon {
+  color: var(--accent);
 }
 
 .pipeline-heading-row {
@@ -830,26 +883,60 @@
   color: #ff9ba5;
 }
 
-@media (max-width: 560px) {
-  .app-content {
-    padding: 1.25rem;
+@media (max-width: 860px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .app-header {
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .app-sidebar {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    height: auto;
+    padding: 12px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .app-brand {
+    margin: 0;
+    padding: 0;
   }
 
   .app-navigation {
-    flex: 1 1 100%;
-    flex-wrap: wrap;
-    gap: 0.15rem;
+    flex-direction: row;
+  }
+
+  .sidebar-footer {
+    flex-direction: row;
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .sidebar-user {
+    display: none;
+  }
+
+  .app-content {
+    padding: 32px 24px 48px;
+  }
+}
+
+@media (max-width: 560px) {
+  .app-content {
+    padding: 20px 16px 40px;
+  }
+
+  .app-brand span {
+    display: none;
   }
 
   .navigation-link {
     justify-content: center;
-    width: 42px;
-    padding: 0.45rem;
+    width: 40px;
+    padding: 0;
   }
 
   .navigation-label {
@@ -863,11 +950,6 @@
     border: 0;
   }
 
-  .sign-out-button {
-    margin-left: auto;
-    min-height: 38px;
-    padding: 0.4rem 0.65rem;
-  }
 
   .pipeline-heading-row {
     align-items: flex-start;
@@ -898,17 +980,6 @@
   .application-detail-list > div {
     grid-template-columns: minmax(112px, 0.4fr) minmax(0, 1fr);
     gap: 0.75rem;
-  }
-}
-
-@media (min-width: 561px) and (max-width: 720px) {
-  .app-content {
-    padding: 1.5rem;
-  }
-
-  .navigation-link {
-    padding-right: 0.6rem;
-    padding-left: 0.6rem;
   }
 }
 
