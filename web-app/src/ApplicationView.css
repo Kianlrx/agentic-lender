@@ -555,3 +555,328 @@
 .application-view strong {
   font-weight: 500;
 }
+
+/* Underwriter workspace: analysis on the left, decision and loan facts pinned on the right */
+.application-view {
+  gap: 20px;
+}
+
+.application-view-heading {
+  align-items: flex-end;
+}
+
+.application-view-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.application-view-heading h1 {
+  font-size: 28px;
+}
+
+.application-view-subtitle {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.application-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+
+.application-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.application-side {
+  position: sticky;
+  top: 24px;
+  display: grid;
+  gap: 16px;
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+}
+
+.application-view-panel h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.decision-panel {
+  display: block;
+}
+
+.decision-panel p {
+  margin: 0 0 16px;
+  color: var(--muted-text);
+  font-size: 14px;
+}
+
+.decision-panel p strong {
+  color: var(--text);
+}
+
+.decision-panel .application-view-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.facts-panel h2 {
+  margin-bottom: 8px;
+}
+
+.fact-list {
+  margin: 0;
+}
+
+.fact-list > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.fact-list > div:first-child {
+  border-top: 0;
+}
+
+.fact-list dt {
+  flex: 0 0 auto;
+  color: var(--muted-text);
+}
+
+.fact-list dd {
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* the verdict is the one thing read first */
+.verdict {
+  display: grid;
+  gap: 20px;
+  margin-bottom: 20px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--surface-radius);
+  background: var(--panel-raised);
+}
+
+.verdict-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.verdict-label {
+  flex: 1 0 100%;
+  color: var(--muted-text);
+  font-size: 13px;
+}
+
+.verdict-headline strong {
+  color: var(--text);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.verdict-risk {
+  color: var(--muted-text);
+  font-size: 14px;
+}
+
+.verdict-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.verdict-stats dt {
+  color: var(--muted-text);
+  font-size: 13px;
+}
+
+.verdict-stats dd {
+  margin: 4px 0 0;
+  color: var(--text);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* all agents' warnings in one place */
+.review-list {
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border-left: 3px solid #d49b1e;
+  border-radius: 0 var(--control-radius) var(--control-radius) 0;
+  background: var(--panel-raised);
+}
+
+.review-list h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.review-list h3 span {
+  margin-left: 4px;
+  color: var(--muted-text);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-list li {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 12px;
+  padding: 6px 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.review-agent {
+  color: var(--muted-text);
+  font-size: 13px;
+}
+
+/* agent cards: label and value rows instead of a tile per number */
+.agent-results {
+  gap: 12px;
+}
+
+.agent-result-card {
+  padding: 16px 20px;
+  background: var(--panel-bg);
+}
+
+.agent-reasoning {
+  margin: 8px 0;
+  color: var(--muted-text);
+  font-size: 14px;
+}
+
+.agent-highlights {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 8px 0 0;
+}
+
+.agent-highlights > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.agent-highlights dt {
+  margin: 0;
+}
+
+.agent-highlights dd {
+  text-align: right;
+}
+
+.agent-technical-details,
+.agent-votes {
+  margin-top: 8px;
+}
+
+.agent-technical-details summary,
+.agent-votes summary {
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+.application-submitted-data {
+  margin-top: 0;
+  border-top: 0;
+}
+
+.application-submitted-data summary {
+  padding-top: 0;
+}
+
+.application-view-delete {
+  margin-top: 16px;
+}
+
+/* narrower screens: one column, facts first, decision after the analysis */
+@media (max-width: 1200px) {
+  .application-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .application-main,
+  .decision-panel {
+    grid-column: 1 / -1;
+  }
+
+  .application-side {
+    display: contents;
+  }
+
+  .facts-panel {
+    order: 1;
+  }
+
+  .application-main {
+    order: 2;
+  }
+
+  .decision-panel {
+    order: 3;
+  }
+}
+
+@media (max-width: 720px) {
+  .application-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .application-view-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .verdict-stats,
+  .agent-highlights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .agent-highlights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .review-list li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

@@ -137,13 +137,6 @@ function AgentCard({ agent }) {
         </dl>
       ) : null}
 
-      {agent.warnings?.length ? (
-        <div className="agent-warning-block">
-          <strong>Items to review</strong>
-          <ul>{agent.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
-        </div>
-      ) : null}
-
       {strategist && votes.length ? (
         <details className="agent-votes">
           <summary>View committee votes ({votes.length})</summary>
@@ -316,166 +309,231 @@ export default function ApplicationView({
   const analysisComplete = aiStatus === 'assessed';
   const analysisButtonLabel = analysisRunning
     ? 'AI analysis running...'
-    : analysisComplete
-      ? 'AI analysis complete'
-      : aiStatus === 'error'
-        ? 'Retry AI analysis'
-        : 'Start AI analysis';
+    : aiStatus === 'error'
+      ? 'Retry AI analysis'
+      : 'Start AI analysis';
+
+  const summary = application.aiAssessment || {};
+  const data = application.applicationData || {};
+  const money = (value) => (value === '' || value == null || !Number.isFinite(Number(value))
+    ? null
+    : formatValue('amount', Number(value)));
+  const submittedAt = application.timestamp?.toDate
+    ? application.timestamp.toDate().toLocaleDateString('en-IE', { day: 'numeric', month: 'short', year: 'numeric' })
+    : null;
+
+  // facts the underwriter checks against the analysis, from the submitted form
+  const loanFacts = [
+    ['Loan requested', money(application.loanRequested)],
+    ['Purchase price', money(data.purchasePrice)],
+    ['Term', data.loanTermYears ? `${data.loanTermYears} years` : null],
+    ['Rate', data.rateType === 'Fixed' && data.fixedTermYears ? `Fixed, ${data.fixedTermYears} years` : data.rateType],
+    ['Repayment', data.repaymentType],
+    ['Application type', data.applicationType],
+    ['Applicants', data.applicationKind]
+  ].filter(([, value]) => value);
+  const propertyFacts = [
+    ['Address', data.propertyAddress],
+    ['Type', [data.propertyType, data.propertyStatus].filter(Boolean).join(', ')],
+    ['BER', data.ber],
+    ['Use', data.propertyUse]
+  ].filter(([, value]) => value);
+
+  // every agent's warnings in one list, tagged with the agent
+  const reviewItems = (assessment?.agents || []).flatMap(agent => (agent.warnings || []).map(warning => ({
+    agent: String(agent.agent || '').replace(/ Agent$/, ''),
+    warning
+  })));
+
+  const verdictStats = [
+    ['Proposed APR', 'apr_pct', summary.aprBasisPoints == null ? null : summary.aprBasisPoints / 100],
+    ['DTI', 'dti', summary.dti],
+    ['LTI', 'lti', summary.lti],
+    ['LTV', 'ltv', summary.ltv]
+  ].filter(([, , value]) => value != null);
+
+  const factList = (facts) => (
+    <dl className="fact-list">
+      {facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
+  );
 
   return (
     <section className="application-view">
       <button type="button" className="application-view-back" onClick={onBack}>← Back to applications</button>
       <header className="application-view-heading">
-        <div>
-          <p className="application-view-eyebrow">Mortgage application</p>
-          <h1>{application.borrower || 'Unnamed borrower'}</h1>
+        <div className="application-view-title">
+          <div className="application-view-name">
+            <h1>{application.borrower || 'Unnamed borrower'}</h1>
+            <span className={`application-view-status ${getApplicationStatusClassName(application.status)}`}>
+              {application.status || 'Applied'}
+            </span>
+          </div>
           <p className="application-view-subtitle">
-            {application.applicantEmail || 'No email'} · Application ID: {application.id}
+            {[
+              application.applicantEmail,
+              application.phone,
+              application.location,
+              submittedAt ? `Submitted ${submittedAt}` : null,
+              `ID ${application.id}`
+            ].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <span className={`application-view-status ${getApplicationStatusClassName(application.status)}`}>
-          {application.status || 'Applied'}
-        </span>
+        {!editMode ? <button type="button" className="secondary-button" onClick={beginEditing}>Edit details</button> : null}
       </header>
 
-      <section className="application-view-panel">
-        <div className="application-view-section-heading application-details-heading">
-          <h2>Application details</h2>
-          <p className="application-submitted-at">
-            Submitted {application.timestamp?.toDate ? application.timestamp.toDate().toLocaleString() : 'date unavailable'}
-          </p>
-        </div>
-
-        {editMode ? (
-          <form onSubmit={saveChanges} className="application-edit-form">
-            {[
-              ['borrower', 'Borrower name', 'text'],
-              ['applicantEmail', 'Email', 'email'],
-              ['phone', 'Phone', 'tel'],
-              ['location', 'Location', 'text'],
-              ['loanRequested', 'Loan requested (€)', 'number']
-            ].map(([key, label, type]) => (
-              <label key={key}>{label}
-                <input
-                  type={type}
-                  min={type === 'number' ? '1' : undefined}
-                  required
-                  value={editFields[key] || ''}
-                  onChange={event => setEditFields({ ...editFields, [key]: event.target.value })}
-                />
-              </label>
-            ))}
-            <div className="application-view-actions">
-              <button type="submit" className="primary-button" disabled={editBusy}>{editBusy ? 'Saving...' : 'Save changes'}</button>
-              <button type="button" className="secondary-button" disabled={editBusy} onClick={() => setEditMode(false)}>Cancel</button>
-            </div>
-          </form>
-        ) : (
-          <dl className="application-view-details">
-            <div><dt>Borrower</dt><dd>{application.borrower || 'Not provided'}</dd></div>
-            <div><dt>Email</dt><dd>{application.applicantEmail || 'Not provided'}</dd></div>
-            <div><dt>Phone</dt><dd>{application.phone || 'Not provided'}</dd></div>
-            <div><dt>Location</dt><dd>{application.location || 'Not provided'}</dd></div>
-            <div><dt>Loan requested</dt><dd>{formatValue(
-              'loanRequested',
-              Number.isFinite(Number(application.loanRequested)) ? Number(application.loanRequested) : application.loanRequested
-            )}</dd></div>
-            <div><dt>Application type</dt><dd>{application.applicationData?.applicationType || 'Not provided'}</dd></div>
-            <div><dt>AI analysis consent</dt><dd>{hasConsent ? 'Given' : 'Not given'}</dd></div>
-          </dl>
-        )}
-
-        {application.applicationData ? (
-          <details className="application-submitted-data">
-            <summary>View full submitted application</summary>
-            {renderSubmittedData(application.applicationData)}
-          </details>
-        ) : null}
-        <div className="application-view-footer-actions">
-          {!editMode ? <button type="button" className="secondary-button" onClick={beginEditing}>Edit details</button> : <span />}
-          <div className="application-view-delete">
-            <button type="button" className="delete-application-button" onClick={deleteApplication} disabled={deleteBusy}>
-              {deleteBusy ? 'Deleting...' : 'Delete application'}
-            </button>
+      {editMode ? (
+        <form onSubmit={saveChanges} className="application-view-panel application-edit-form">
+          {[
+            ['borrower', 'Borrower name', 'text'],
+            ['applicantEmail', 'Email', 'email'],
+            ['phone', 'Phone', 'tel'],
+            ['location', 'Location', 'text'],
+            ['loanRequested', 'Loan requested (€)', 'number']
+          ].map(([key, label, type]) => (
+            <label key={key}>{label}
+              <input
+                type={type}
+                min={type === 'number' ? '1' : undefined}
+                required
+                value={editFields[key] || ''}
+                onChange={event => setEditFields({ ...editFields, [key]: event.target.value })}
+              />
+            </label>
+          ))}
+          <div className="application-view-actions">
+            <button type="submit" className="primary-button" disabled={editBusy}>{editBusy ? 'Saving...' : 'Save changes'}</button>
+            <button type="button" className="secondary-button" disabled={editBusy} onClick={() => setEditMode(false)}>Cancel</button>
           </div>
-        </div>
-      </section>
-
-      {hasConsent ? (
-      <section className="application-view-panel ai-assessment-panel">
-        <div className="application-view-section-heading">
-          <div>
-            <h2>AI analysis</h2>
-            <p>Decision support only. The underwriter makes the final lending decision.</p>
-          </div>
-          <button
-            type="button"
-            className="primary-button start-analysis-button"
-            onClick={startAnalysis}
-            disabled={!hasConsent || analysisRunning || analysisComplete}
-          >
-            {analysisButtonLabel}
-          </button>
-        </div>
-        {analysisRunning ? <p className="application-view-notice" role="status">Analysis is running. This may take a few minutes.</p> : null}
-        {analysisError ? <p className="application-view-error" role="alert">{analysisError}</p> : null}
-        {assessmentError ? <p className="application-view-error" role="alert">Could not load agent results: {assessmentError}</p> : null}
-        {aiStatus === 'error' ? (
-          <p className="application-view-error" role="alert">
-            The last analysis failed: {application.aiAssessment.reason || 'No error details were saved.'}
-          </p>
-        ) : null}
-        {aiStatus === 'not_assessed' ? (
-          <p className="application-view-notice">{application.aiAssessment.reason || 'The application was not assessed.'}</p>
-        ) : null}
-
-        {application.aiAssessment?.status === 'assessed' ? (
-          <>
-            <dl className="assessment-summary">
-              {[
-                ['Recommendation', 'recommendation', application.aiAssessment.recommendation],
-                ['Risk rating', 'riskRating', application.aiAssessment.riskRating],
-                ['DTI', 'dti', application.aiAssessment.dti],
-                ['LTI', 'lti', application.aiAssessment.lti],
-                ['LTV', 'ltv', application.aiAssessment.ltv],
-                ['Proposed APR', 'apr_pct', application.aiAssessment.aprBasisPoints == null ? null : application.aiAssessment.aprBasisPoints / 100]
-              ].map(([label, key, value]) => value == null ? null : (
-                <div key={label}><dt>{label}</dt><dd>{formatValue(key, value)}</dd></div>
-              ))}
-            </dl>
-            {assessment ? (
-              <div className="agent-results">
-                {assessment.agents?.map(agent => <AgentCard key={agent.agent} agent={agent} />)}
-              </div>
-            ) : assessmentError ? null : assessmentId
-              ? <p className="application-view-notice">Loading detailed agent results...</p>
-              : <p className="application-view-notice">The assessment summary is available, but this record has no detailed agent report.</p>}
-            <p className="assessment-disclaimer">{application.aiAssessment.disclaimer}</p>
-          </>
-        ) : null}
-        {!aiStatus ? <p className="application-view-notice">No AI assessment has been run for this application yet.</p> : null}
-      </section>
-      ) : (
-        <section className="application-view-panel no-consent-panel">
-          <p>AI analysis unavailable because the applicant has not given consent.</p>
-        </section>
-      )}
-
-      <section className="application-view-panel decision-panel">
-        <div>
-          <h2>Underwriter decision</h2>
-        </div>
-        <div className="application-view-actions">
-          <button type="button" className="approve-button" onClick={() => recordDecision('approve')} disabled={decisionBusy}>
-            Approve
-          </button>
-          <button type="button" className="deny-button" onClick={() => recordDecision('deny')} disabled={decisionBusy}>
-            Deny
-          </button>
-        </div>
-      </section>
+        </form>
+      ) : null}
 
       {actionError ? <p className="application-view-error" role="alert">{actionError}</p> : null}
+
+      <div className="application-layout">
+        <div className="application-main">
+          {hasConsent ? (
+            <section className="application-view-panel ai-assessment-panel">
+              <div className="application-view-section-heading">
+                <div>
+                  <h2>AI analysis</h2>
+                  <p>Decision support only. The underwriter makes the final lending decision.</p>
+                </div>
+                {!analysisComplete ? (
+                  <button
+                    type="button"
+                    className="primary-button start-analysis-button"
+                    onClick={startAnalysis}
+                    disabled={analysisRunning}
+                  >
+                    {analysisButtonLabel}
+                  </button>
+                ) : null}
+              </div>
+              {analysisRunning ? <p className="application-view-notice" role="status">Analysis is running. This may take a few minutes.</p> : null}
+              {analysisError ? <p className="application-view-error" role="alert">{analysisError}</p> : null}
+              {assessmentError ? <p className="application-view-error" role="alert">Could not load agent results: {assessmentError}</p> : null}
+              {aiStatus === 'error' ? (
+                <p className="application-view-error" role="alert">
+                  The last analysis failed: {summary.reason || 'No error details were saved.'}
+                </p>
+              ) : null}
+              {aiStatus === 'not_assessed' ? (
+                <p className="application-view-notice">{summary.reason || 'The application was not assessed.'}</p>
+              ) : null}
+              {!aiStatus ? <p className="application-view-notice">No AI assessment has been run for this application yet.</p> : null}
+
+              {analysisComplete ? (
+                <>
+                  <div className="verdict">
+                    <div className="verdict-headline">
+                      <span className="verdict-label">Recommendation</span>
+                      <strong>{formatValue('recommendation', summary.recommendation)}</strong>
+                      {summary.riskRating ? (
+                        <span className="verdict-risk">{formatValue('riskRating', summary.riskRating)} risk</span>
+                      ) : null}
+                    </div>
+                    <dl className="verdict-stats">
+                      {verdictStats.map(([label, key, value]) => (
+                        <div key={label}><dt>{label}</dt><dd>{formatValue(key, value)}</dd></div>
+                      ))}
+                    </dl>
+                  </div>
+
+                  {reviewItems.length ? (
+                    <div className="review-list">
+                      <h3>Items to review <span>{reviewItems.length}</span></h3>
+                      <ul>
+                        {reviewItems.map(({ agent, warning }, index) => (
+                          <li key={index}><span className="review-agent">{agent}</span>{warning}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  {assessment ? (
+                    <div className="agent-results">
+                      {assessment.agents?.map(agent => <AgentCard key={agent.agent} agent={agent} />)}
+                    </div>
+                  ) : assessmentError ? null : assessmentId
+                    ? <p className="application-view-notice">Loading detailed agent results...</p>
+                    : <p className="application-view-notice">The assessment summary is available, but this record has no detailed agent report.</p>}
+                  <p className="assessment-disclaimer">{summary.disclaimer}</p>
+                </>
+              ) : null}
+            </section>
+          ) : (
+            <section className="application-view-panel no-consent-panel">
+              <p>AI analysis unavailable because the applicant has not given consent.</p>
+            </section>
+          )}
+
+          <section className="application-view-panel">
+            {application.applicationData ? (
+              <details className="application-submitted-data">
+                <summary>Full submitted application</summary>
+                {renderSubmittedData(application.applicationData)}
+              </details>
+            ) : <p className="application-view-notice">No submitted form data on this record.</p>}
+            <div className="application-view-delete">
+              <button type="button" className="delete-application-button" onClick={deleteApplication} disabled={deleteBusy}>
+                {deleteBusy ? 'Deleting...' : 'Delete application'}
+              </button>
+            </div>
+          </section>
+        </div>
+
+        <aside className="application-side">
+          <section className="application-view-panel decision-panel">
+            <h2>Underwriter decision</h2>
+            {analysisComplete && summary.recommendation ? (
+              <p>AI recommends <strong>{formatValue('recommendation', summary.recommendation).toLowerCase()}</strong></p>
+            ) : <p>No AI recommendation yet</p>}
+            <div className="application-view-actions">
+              <button type="button" className="approve-button" onClick={() => recordDecision('approve')} disabled={decisionBusy}>
+                Approve
+              </button>
+              <button type="button" className="deny-button" onClick={() => recordDecision('deny')} disabled={decisionBusy}>
+                Deny
+              </button>
+            </div>
+          </section>
+
+          {loanFacts.length ? (
+            <section className="application-view-panel facts-panel">
+              <h2>Loan</h2>
+              {factList(loanFacts)}
+            </section>
+          ) : null}
+
+          {propertyFacts.length ? (
+            <section className="application-view-panel facts-panel">
+              <h2>Property</h2>
+              {factList(propertyFacts)}
+            </section>
+          ) : null}
+        </aside>
+      </div>
     </section>
   );
 }
