@@ -526,3 +526,21 @@
     width: 100%;
   }
 }
+
+/* Green Mortgage discount applied */
+.green-discount-badge {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: #e3f4ea;
+  color: #1d6b4a;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+.theme-dark .green-discount-badge {
+  background: #1f3d30;
+  color: #82d1a9;
+}
