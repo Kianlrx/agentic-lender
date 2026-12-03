@@ -24,4 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "AgenticLender"
 include(":app")
- 
+project(":app").projectDir = file("mobile-app/app")

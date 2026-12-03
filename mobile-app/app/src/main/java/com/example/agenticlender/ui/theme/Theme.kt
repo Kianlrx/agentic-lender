@@ -16,45 +16,45 @@ object ThemeState {
     var isDarkTheme = mutableStateOf(false)
 }
 
-// Dark Mode Color Palette (Midnight Blue-Black & Electric Blue)
+// Dark Mode Color Palette (Striking Midnight Blue & Electric Blue Accents)
 private val DarkColorScheme = darkColorScheme(
     primary = BrightBluePrimary,
-    onPrimary = Color(0xFF000000),
-    primaryContainer = Color(0xFF003853),
-    onPrimaryContainer = Color(0xFFCBE7FF),
+    onPrimary = OnBrightBluePrimary,
+    primaryContainer = Color(0xFF1E3A8A),
+    onPrimaryContainer = Color(0xFFDBEAFE),
     secondary = BrightBlueSecondary,
-    onSecondary = Color(0xFF000000),
-    secondaryContainer = Color(0xFF004B70),
-    onSecondaryContainer = Color(0xFFD1ECFF),
+    onSecondary = Color(0xFF090D16),
+    secondaryContainer = Color(0xFF164E63),
+    onSecondaryContainer = Color(0xFFCFFAFE),
     tertiary = BrightBlueTertiary,
     background = DarkBackground,
-    onBackground = Color(0xFFF1F5F9),
+    onBackground = Color(0xFFF8FAFC),
     surface = DarkSurface,
-    onSurface = Color(0xFFF1F5F9),
+    onSurface = Color(0xFFF8FAFC),
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF475569),
+    outline = DarkBlueCardBorder,
     outlineVariant = Color(0xFF1E293B)
 )
 
-// Light Mode Color Palette (Vibrant Royal Blue & Fresh Blue Background)
+// Light Mode Color Palette (Vibrant Blue & Crisp Surfaces)
 private val LightColorScheme = lightColorScheme(
     primary = RoyalBluePrimary,
     onPrimary = OnRoyalBluePrimary,
-    primaryContainer = Color(0xFFDBEAFE),
-    onPrimaryContainer = Color(0xFF1E3A8A),
+    primaryContainer = Color(0xFFE2EDFF),
+    onPrimaryContainer = Color(0xFF0038A8),
     secondary = RoyalBlueSecondary,
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE0F2FE),
-    onSecondaryContainer = Color(0xFF0369A1),
+    secondaryContainer = Color(0xFFBAE6FD),
+    onSecondaryContainer = Color(0xFF0C4A6E),
     tertiary = RoyalBlueTertiary,
     background = LightBlueBackground,
     onBackground = Color(0xFF0F172A),
     surface = LightBlueSurface,
     onSurface = Color(0xFF0F172A),
     surfaceVariant = LightBlueSurfaceVariant,
-    onSurfaceVariant = Color(0xFF1E293B),
-    outline = Color(0xFF94A3B8),
+    onSurfaceVariant = Color(0xFF334155),
+    outline = LightBlueCardBorder,
     outlineVariant = Color(0xFFCBD5E1)
 )
 
