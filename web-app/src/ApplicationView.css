@@ -10,7 +10,7 @@
   background: transparent;
   color: var(--link);
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -36,6 +36,7 @@
   color: var(--text);
   font-size: clamp(1.6rem, 3vw, 2rem);
   line-height: 1.2;
+  font-weight: 500;
 }
 
 .application-view-eyebrow,
@@ -47,11 +48,9 @@
 }
 
 .application-view-eyebrow {
-  margin-bottom: 0.35rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin-bottom: 4px;
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 
 .application-view-subtitle {
@@ -64,32 +63,32 @@
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
-  min-height: 28px;
-  padding: 0.2rem 0.65rem;
+  min-height: 24px;
+  padding: 2px 10px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--muted-bg);
   color: var(--text);
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .application-view-status.is-applied {
-  border-color: #6ca8c5;
-  background: #add8e6;
-  color: #14384a;
+  border-color: transparent;
+  background: #e3edf9;
+  color: #1f4f8f;
 }
 
 .application-view-status.is-approved {
-  border-color: #157347;
-  background: #198754;
-  color: #fff;
+  border-color: transparent;
+  background: #e6f4ec;
+  color: #146c43;
 }
 
 .application-view-status.is-declined {
-  border-color: #a61f1f;
-  background: #c62828;
-  color: #fff;
+  border-color: transparent;
+  background: #fcebea;
+  color: #a12622;
 }
 
 .application-view-panel {
@@ -135,14 +134,14 @@
 .assessment-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.7rem 1rem;
+  gap: 12px 16px;
   margin: 0;
 }
 
 .application-view-details > div,
 .assessment-summary > div {
   min-width: 0;
-  padding: 0.8rem;
+  padding: 12px;
   border: 1px solid var(--border);
   border-radius: var(--control-radius);
   background: var(--panel-raised);
@@ -152,10 +151,11 @@
 .assessment-summary dt,
 .agent-highlights dt,
 .submitted-data-list dt {
-  margin-bottom: 0.15rem;
+  margin-bottom: 4px;
   color: var(--muted-text);
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: 0.8rem;
+  font-weight: 400;
+  font-weight: 500;
 }
 
 .application-view-details dd,
@@ -164,7 +164,8 @@
 .submitted-data-list dd {
   margin: 0;
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
@@ -179,7 +180,7 @@
   gap: 0.35rem;
   color: var(--text);
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .application-edit-form .application-view-actions {
@@ -199,7 +200,7 @@
 .agent-votes summary {
   padding: 0.85rem 0;
   color: var(--link);
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -430,7 +431,7 @@
 .application-view-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 8px;
 }
 
 .approve-button,
@@ -438,13 +439,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
-  padding: 0.6rem 1.25rem;
+  min-height: 40px;
+  padding: 8px 20px;
   border: 1px solid transparent;
   border-radius: var(--control-radius);
   color: #fff;
   font: inherit;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -457,11 +458,17 @@
 }
 
 .deny-button {
-  background: #c62828;
+  border-color: var(--border);
+  background: transparent;
+  color: #b42332;
+}
+
+.theme-dark .deny-button {
+  color: #ffb4ab;
 }
 
 .deny-button:hover:not(:disabled) {
-  background: #a31f1f;
+  border-color: currentColor;
 }
 
 .approve-button:disabled,
@@ -525,4 +532,26 @@
   .start-analysis-button {
     width: 100%;
   }
+}
+
+.theme-dark .application-status.is-applied,
+.theme-dark .application-view-status.is-applied {
+  background: #1f3550;
+  color: #a7c8ff;
+}
+
+.theme-dark .application-status.is-approved,
+.theme-dark .application-view-status.is-approved {
+  background: #173c2b;
+  color: #a8e4bd;
+}
+
+.theme-dark .application-status.is-declined,
+.theme-dark .application-view-status.is-declined {
+  background: #4a211f;
+  color: #ffb4ab;
+}
+
+.application-view strong {
+  font-weight: 500;
 }

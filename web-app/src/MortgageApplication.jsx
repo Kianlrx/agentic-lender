@@ -1155,7 +1155,7 @@ export default function MortgageApplication({ onCancel, onSubmit, submitting, er
       </div>
       <form ref={formRef} onSubmit={handleSubmit} className="mortgage-form" noValidate={false}>
         <div className="mortgage-section-heading">
-          <span>SECTION {currentStepPosition + 1}</span>
+          <span>Section {currentStepPosition + 1}</span>
           <h3>{steps[step].title}</h3>
           <p>{steps[step].subtitle}</p>
         </div>

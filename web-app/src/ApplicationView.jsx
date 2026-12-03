@@ -48,6 +48,11 @@ const labelFor = (key) => key
   .replace(/[_-]+/g, ' ')
   .replace(/\b\w/g, character => character.toUpperCase());
 
+// APPROVE_WITH_CONDITIONS -> Approve with conditions
+const humanize = (value) => typeof value === 'string' && /^[A-Z0-9_]+$/.test(value)
+  ? value.charAt(0) + value.slice(1).toLowerCase().replace(/_/g, ' ')
+  : value;
+
 const formatValue = (key, value) => {
   if (value === null || value === undefined || value === '') return 'Not provided';
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
@@ -57,7 +62,7 @@ const formatValue = (key, value) => {
     if (key === 'confidence') return `${(value * 100).toFixed(0)}%`;
     if (key === 'lti') return `${value.toFixed(2)}x`;
     if (key.endsWith('_bps')) return `${value} bps`;
-    if (/income|repayment|capacity|price|value|amount|deposit/i.test(key)) {
+    if (/income|repayment|capacity|price|value|amount|deposit|requested/i.test(key)) {
       return new Intl.NumberFormat('en-IE', {
         style: 'currency',
         currency: 'EUR',
@@ -65,7 +70,7 @@ const formatValue = (key, value) => {
       }).format(value);
     }
   }
-  return String(value);
+  return String(humanize(value));
 };
 
 function renderSubmittedData(value) {
@@ -105,9 +110,12 @@ function AgentCard({ agent }) {
     <article className="agent-result-card">
       <div className="agent-result-heading">
         <h3>{agent.agent}</h3>
-        <span className={`agent-status status-${String(agent.status || '').toLowerCase()}`}>{agent.status}</span>
+        <span className={`agent-status status-${String(agent.status || '').toLowerCase()}`}>{humanize(agent.status)}</span>
       </div>
-      <p className="agent-reasoning">{agent.reasoning || 'No written summary was provided.'}</p>
+      {/* the market agent's reasoning repeats its bullets, so show the list only */}
+      {agent.agent === 'Market and Macro Researcher Agent' && agent.result?.bullets?.length ? null : (
+        <p className="agent-reasoning">{agent.reasoning || 'No written summary was provided.'}</p>
+      )}
 
       {agent.agent === 'Market and Macro Researcher Agent' && agent.result?.bullets?.length ? (
         <ul className="agent-bullet-list">
@@ -142,7 +150,7 @@ function AgentCard({ agent }) {
           {votes.map((vote, index) => (
             <div className="agent-vote" key={`${vote.model}-${index}`}>
               <strong>{vote.model}</strong>
-              <span>{vote.recommendation || vote.status}</span>
+              <span>{humanize(vote.recommendation || vote.status)}</span>
               {vote.key_reasons?.length ? <p>{vote.key_reasons.join(' · ')}</p> : null}
               {vote.conditions?.length ? <p>Conditions: {vote.conditions.join(' · ')}</p> : null}
             </div>
@@ -309,10 +317,10 @@ export default function ApplicationView({
   const analysisButtonLabel = analysisRunning
     ? 'AI analysis running...'
     : analysisComplete
-      ? 'AI Analysis Complete'
+      ? 'AI analysis complete'
       : aiStatus === 'error'
-        ? 'Retry AI Analysis'
-        : 'Start AI Analysis';
+        ? 'Retry AI analysis'
+        : 'Start AI analysis';
 
   return (
     <section className="application-view">
@@ -425,14 +433,14 @@ export default function ApplicationView({
           <>
             <dl className="assessment-summary">
               {[
-                ['Recommendation', application.aiAssessment.recommendation],
-                ['Risk rating', application.aiAssessment.riskRating],
-                ['DTI', application.aiAssessment.dti],
-                ['LTI', application.aiAssessment.lti],
-                ['LTV', application.aiAssessment.ltv],
-                ['Proposed APR', application.aiAssessment.aprBasisPoints == null ? null : `${(application.aiAssessment.aprBasisPoints / 100).toFixed(2)}%`]
-              ].map(([label, value]) => value == null ? null : (
-                <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                ['Recommendation', 'recommendation', application.aiAssessment.recommendation],
+                ['Risk rating', 'riskRating', application.aiAssessment.riskRating],
+                ['DTI', 'dti', application.aiAssessment.dti],
+                ['LTI', 'lti', application.aiAssessment.lti],
+                ['LTV', 'ltv', application.aiAssessment.ltv],
+                ['Proposed APR', 'apr_pct', application.aiAssessment.aprBasisPoints == null ? null : application.aiAssessment.aprBasisPoints / 100]
+              ].map(([label, key, value]) => value == null ? null : (
+                <div key={label}><dt>{label}</dt><dd>{formatValue(key, value)}</dd></div>
               ))}
             </dl>
             {assessment ? (
@@ -455,7 +463,7 @@ export default function ApplicationView({
 
       <section className="application-view-panel decision-panel">
         <div>
-          <h2>Approve Mortgage Application?</h2>
+          <h2>Underwriter decision</h2>
         </div>
         <div className="application-view-actions">
           <button type="button" className="approve-button" onClick={() => recordDecision('approve')} disabled={decisionBusy}>
