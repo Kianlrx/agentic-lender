@@ -88,7 +88,10 @@ class ApplicationRepository(
                         consentTerms = snapshot.getBoolean("consent_terms") ?: false,
                         signature = snapshot.getString("signature") ?: "",
                         isApplicationSubmitted = snapshot.getBoolean("isApplicationSubmitted") ?: false,
-                        status = snapshot.getString("status") ?: "Draft"
+                        status = snapshot.getString("status") ?: "Draft",
+                        createdAt = snapshot.getTimestamp("createdAt"),
+                        updatedAt = snapshot.getTimestamp("updatedAt"),
+                        submittedAt = snapshot.getTimestamp("submittedAt")
                     )
                     trySend(appData)
                 } else {
@@ -104,6 +107,14 @@ class ApplicationRepository(
         payload["status"] = "Draft"
         payload["updatedAt"] = Timestamp.now()
         db.collection("applications").document(uid).set(payload, SetOptions.merge()).await()
+
+        try {
+            val userDoc = db.collection("users").document(uid).get().await()
+            val activeAppId = userDoc.getString("activeApplicationId")
+            if (!activeAppId.isNullOrBlank() && activeAppId != uid) {
+                db.collection("applications").document(activeAppId).set(payload, SetOptions.merge()).await()
+            }
+        } catch (_: Exception) {}
     }
 
     suspend fun saveUserUpdates(uid: String, userUpdates: Map<String, Any?>) {
@@ -120,6 +131,14 @@ class ApplicationRepository(
         payload["submittedAt"] = now
         payload["updatedAt"] = now
         db.collection("applications").document(uid).set(payload, SetOptions.merge()).await()
+
+        try {
+            val userDoc = db.collection("users").document(uid).get().await()
+            val activeAppId = userDoc.getString("activeApplicationId")
+            if (!activeAppId.isNullOrBlank() && activeAppId != uid) {
+                db.collection("applications").document(activeAppId).set(payload, SetOptions.merge()).await()
+            }
+        } catch (_: Exception) {}
 
         val userUpdate = hashMapOf<String, Any?>(
             "applicationStatus" to "Applied",

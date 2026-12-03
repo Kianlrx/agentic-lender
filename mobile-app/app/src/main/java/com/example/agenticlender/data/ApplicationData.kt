@@ -76,5 +76,10 @@ data class ApplicationData(
     val consentTerms: Boolean = false,
     val signature: String = "",
     val isApplicationSubmitted: Boolean = false,
-    val status: String = "Draft"
+    val status: String = "Draft",
+
+    // Timestamps
+    val createdAt: com.google.firebase.Timestamp? = null,
+    val updatedAt: com.google.firebase.Timestamp? = null,
+    val submittedAt: com.google.firebase.Timestamp? = null
 )

@@ -267,7 +267,15 @@ fun MainFunction(modifier: Modifier = Modifier) {
                     onEditDocuments = { navController.navigate(Screen.DocumentUploadScreen.route) }
                 )
             }
-            composable(Screen.DocumentsScreen.route) { DocumentsScreen() }
+            composable(Screen.DocumentsScreen.route) {
+                DocumentsScreen(
+                    onNavigateBack = {
+                        if (navController.previousBackStackEntry != null) {
+                            navController.popBackStack()
+                        }
+                    }
+                )
+            }
             composable(Screen.MessageScreen.route) { MessageScreen() }
             composable(Screen.MoreScreen.route) {
                 MoreScreen(
@@ -285,7 +293,16 @@ fun MainFunction(modifier: Modifier = Modifier) {
                 )
             }
             composable(Screen.ProfileScreen.route) { ProfileScreen(onNavigateBack = { navController.popBackStack() }) }
-            composable(Screen.SettingsScreen.route) { SettingsScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(Screen.SettingsScreen.route) {
+                SettingsScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onLogout = {
+                        navController.navigate(Screen.LandingScreen.route) {
+                            popUpTo(Screen.UserDashboard.route) { inclusive = true }
+                        }
+                    }
+                )
+            }
             composable(Screen.HelpScreen.route) { HelpScreen(onNavigateBack = { navController.popBackStack() }) }
             composable(Screen.PaymentScreen.route) { PaymentScreen(onNavigateBack = { navController.popBackStack() }) }
 
