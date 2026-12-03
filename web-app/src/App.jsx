@@ -20,7 +20,12 @@ const inputStyle = {
   width: '100%'
 };
 
-const fieldStyle = { display: 'grid', gap: '0.35rem', marginBottom: '1rem' };
+const fieldStyle = { display: 'grid', gap: '8px', marginBottom: '16px' };
+
+// 300000 -> €300,000
+const formatEuro = (amount) => amount != null && amount !== '' && Number.isFinite(Number(amount))
+  ? new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(amount))
+  : 'No amount';
 const panelStyle = {
   background: 'var(--panel-bg)',
   padding: '1.5rem',
@@ -170,7 +175,7 @@ export default function App() {
         documents: []
       });
 
-      setApplicationActionSuccess('Mortgage application submitted successfully.');
+      setApplicationActionSuccess('Application submitted');
       setPage('pipeline');
     } catch (error) {
       console.error('Error submitting mortgage application:', error);
@@ -321,8 +326,12 @@ export default function App() {
       ) : null}
 
       {user ? (
-        <main className="app-content">
-          <header className="app-header">
+        <div className="app-shell">
+          <aside className="app-sidebar">
+            <div className="app-brand">
+              <img src="/favicon.png" alt="" />
+              <span>Agentic Lender</span>
+            </div>
             <nav aria-label="Main navigation" className="app-navigation">
               {[
                 ['pipeline', 'Pipeline'],
@@ -371,8 +380,12 @@ export default function App() {
                 </a>
               ))}
             </nav>
-            <button type="button" onClick={handleSignOut} className="sign-out-button">Sign out</button>
-          </header>
+            <div className="sidebar-footer">
+              <span className="sidebar-user" title={user.email || ''}>{user.email}</span>
+              <button type="button" onClick={handleSignOut} className="sign-out-button">Sign out</button>
+            </div>
+          </aside>
+          <main className="app-content">
           {authError ? <p role="alert" className="error-message">{authError}</p> : null}
 
           {page === 'application' ? (
@@ -393,7 +406,7 @@ export default function App() {
           {page === 'pipeline' ? (
             <section>
               <div className="pipeline-heading-row">
-                <h2 className="section-heading">Active Pipeline Volume</h2>
+                <h2 className="section-heading">Active pipeline</h2>
                 <button
                   type="button"
                   onClick={() => {
@@ -402,7 +415,7 @@ export default function App() {
                   }}
                   className="primary-button"
                 >
-                  Submit an Application
+                  New application
                 </button>
               </div>
               {pipelineError ? <p role="alert" className="error-message">Could not load applications: {pipelineError}</p> : null}
@@ -413,7 +426,7 @@ export default function App() {
                 {pipeline.map(app => (
                   <li key={app.id} className="application-card">
                     <button type="button" onClick={() => { openApplication(app, 'pipeline'); setPage('application_view'); }} className="application-card-link">
-                      <strong>{app.borrower || 'Unnamed borrower'}</strong> — €{app.loanRequested}
+                      <strong>{app.borrower || 'Unnamed borrower'}</strong><span className="application-card-amount">{formatEuro(app.loanRequested)}</span>
                     </button>
                     <span className={`application-status ${getApplicationStatusClassName(app.status)}`}>
                       {app.status || 'Applied'}
@@ -426,29 +439,29 @@ export default function App() {
 
           {page === 'search' ? (
             <section>
-              <h2 className="page-heading">Search Applications</h2>
+              <h2 className="page-heading">Search applications</h2>
               <form onSubmit={handleSearch} style={panelStyle}>
                 <div className="form-grid">
                   {[
-                    ['borrower', 'Borrower Name'],
+                    ['borrower', 'Borrower name'],
                     ['applicantEmail', 'Email'],
-                    ['phone', 'Phone Number'],
+                    ['phone', 'Phone number'],
                     ['location', 'Location']
                   ].map(([key, label]) => (
                     <label key={key} style={fieldStyle}>{label}
                       <input type="search" value={searchFields[key]} onChange={e => setSearchFields({ ...searchFields, [key]: e.target.value })} style={inputStyle} />
                     </label>
                   ))}
-                  <label style={fieldStyle}>Minimum Amount (€)
+                  <label style={fieldStyle}>Minimum amount (€)
                     <input type="number" min="0" value={searchFields.minimumAmount} onChange={e => setSearchFields({ ...searchFields, minimumAmount: e.target.value })} style={inputStyle} />
                   </label>
-                  <label style={fieldStyle}>Maximum Amount (€)
+                  <label style={fieldStyle}>Maximum amount (€)
                     <input type="number" min="0" value={searchFields.maximumAmount} onChange={e => setSearchFields({ ...searchFields, maximumAmount: e.target.value })} style={inputStyle} />
                   </label>
-                  <label style={fieldStyle}>From Date
+                  <label style={fieldStyle}>From date
                     <input type="date" value={searchFields.fromDate} onChange={e => setSearchFields({ ...searchFields, fromDate: e.target.value })} style={inputStyle} />
                   </label>
-                  <label style={fieldStyle}>To Date
+                  <label style={fieldStyle}>To date
                     <input type="date" value={searchFields.toDate} onChange={e => setSearchFields({ ...searchFields, toDate: e.target.value })} style={inputStyle} />
                   </label>
                 </div>
@@ -464,7 +477,7 @@ export default function App() {
                     {filteredApplications.map(application => (
                       <li key={application.id} className="application-card search-result-card">
                         <button type="button" onClick={() => { openApplication(application, 'search'); setPage('application_view'); }} className="application-card-link">
-                          <strong>{application.borrower || 'Unnamed borrower'}</strong> — €{application.loanRequested}
+                          <strong>{application.borrower || 'Unnamed borrower'}</strong><span className="application-card-amount">{formatEuro(application.loanRequested)}</span>
                         </button>
                         <div className="application-card-meta">{application.applicantEmail || 'No email'} · {application.location || 'No location'} · {getApplicationDate(application.timestamp) || 'Date unavailable'}</div>
                       </li>
@@ -497,7 +510,7 @@ export default function App() {
 
           {page === 'profile' ? (
             <section>
-              <h2 className="page-heading">User Profile</h2>
+              <h2 className="page-heading">Profile</h2>
               <div className="theme-panel">
                 <div>
                   <h3>Appearance</h3>
@@ -531,7 +544,8 @@ export default function App() {
               </form>
             </section>
           ) : null}
-        </main>
+          </main>
+        </div>
       ) : null}
     </div>
   );

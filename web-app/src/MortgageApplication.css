@@ -1,5 +1,5 @@
 .mortgage-application {
-  max-width: 860px;
+  max-width: none;
   margin: 0 auto;
 }
 
@@ -87,7 +87,7 @@
   background: var(--panel-bg);
   color: var(--muted-text);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .mortgage-step-list li.is-current .mortgage-step-number,
@@ -99,7 +99,7 @@
 
 .mortgage-step-list li.is-current .mortgage-step-name {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .mortgage-step-name {
@@ -127,8 +127,7 @@
 .mortgage-section-heading > span {
   color: var(--link);
   font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-weight: 500;
 }
 
 .mortgage-section-heading h3 {
@@ -164,7 +163,7 @@
   margin-bottom: 1rem;
   color: var(--text);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .mortgage-required-marker {
@@ -352,7 +351,7 @@
 .mortgage-solicitor > legend {
   padding: 0 0.4rem;
   color: var(--text);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .mortgage-repeat-group {
@@ -377,7 +376,7 @@
   padding: 0 0.35rem;
   color: var(--muted-text);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .secondary-button.mortgage-remove-button {
@@ -462,7 +461,7 @@
   border: 1px solid var(--border);
   border-radius: var(--control-radius);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .mortgage-declarations {
