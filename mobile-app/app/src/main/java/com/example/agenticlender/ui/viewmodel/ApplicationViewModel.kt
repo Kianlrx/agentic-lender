@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 data class ApplicationUiState(
@@ -36,24 +37,36 @@ class ApplicationViewModel(
 
     private var currentJob: Job? = null
     private var activeUid: String? = null
+    private val auth = FirebaseAuth.getInstance()
+    private val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+        val uid = firebaseAuth.currentUser?.uid
+        if (uid == null) {
+            currentJob?.cancel()
+            activeUid = null
+            _uiState.value = ApplicationUiState()
+        } else {
+            observeApplication(uid)
+        }
+    }
 
     init {
-        val auth = FirebaseAuth.getInstance()
-        auth.currentUser?.uid?.let { observeApplication(it) }
-        auth.addAuthStateListener { firebaseAuth ->
-            firebaseAuth.currentUser?.uid?.let { uid ->
-                observeApplication(uid)
-            }
-        }
+        auth.addAuthStateListener(authListener)
+    }
+
+    override fun onCleared() {
+        auth.removeAuthStateListener(authListener)
+        super.onCleared()
     }
 
     fun observeApplication(uid: String) {
         if (activeUid == uid && currentJob?.isActive == true) return
         activeUid = uid
         currentJob?.cancel()
+        _uiState.value = ApplicationUiState(isLoading = true)
         currentJob = viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true)
-            repository.getApplicationStream(uid).collect { appData ->
+            repository.getApplicationStream(uid).catch { error ->
+                _uiState.value = ApplicationUiState(errorMessage = error.localizedMessage)
+            }.collect { appData ->
                 val step1Complete = appData.firstName.isNotBlank() && (appData.streetAddress.isNotBlank() || appData.address.isNotBlank())
                 val step1HasAny = listOf(
                     appData.firstName, appData.lastName, appData.dob, appData.phone, appData.email,
@@ -184,14 +197,21 @@ class ApplicationViewModel(
 
     fun submitApplication(data: Map<String, Any?>, onComplete: () -> Unit = {}) {
         val uid = activeUid ?: FirebaseAuth.getInstance().currentUser?.uid ?: return
+        if (_uiState.value.isLoading) return
+        _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             try {
                 repository.submitApplication(uid, data)
+                if (auth.currentUser?.uid != uid) return@launch
                 _uiState.value = _uiState.value.copy(successMessage = "Application Submitted Successfully 🎉", errorMessage = null)
                 onComplete()
             } catch (e: Exception) {
+                if (auth.currentUser?.uid != uid) return@launch
                 _uiState.value = _uiState.value.copy(errorMessage = "Failed to submit: ${e.localizedMessage}", successMessage = null)
-                onComplete()
+            } finally {
+                if (auth.currentUser?.uid == uid) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
             }
         }
     }

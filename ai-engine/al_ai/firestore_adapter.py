@@ -126,6 +126,8 @@ def _set_path(target: dict, dotted: str, value: Any) -> None:
 def to_application(app_id: str, doc: dict, card_pct: float = 0.03) -> Application:
     if isinstance(doc.get("applicationData"), dict):
         return from_web_form(app_id, doc, card_pct)
+    if isinstance(doc.get("mobileData"), dict):
+        return from_mobile(app_id, {**doc["mobileData"], "status": doc.get("status")}, card_pct)
     if is_mobile(doc):
         return from_mobile(app_id, doc, card_pct)
     data: dict = {"application_id": app_id}

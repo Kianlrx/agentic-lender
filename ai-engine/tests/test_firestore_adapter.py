@@ -31,6 +31,24 @@ def test_preserves_nested_application_field_compatibility():
     assert application.loan.amount == 300000
 
 
+def test_maps_current_android_submissions():
+    application = to_application(
+        "mobile-applicant",
+        {
+            "status": "Applied",
+            "mobileData": {
+                "firstName": "Alex",
+                "applicationType": "Mortgage",
+                "loanAmount": "250000",
+                "consent_aiAnalysis": True,
+            },
+        },
+    )
+    assert application.status == "Applied"
+    assert application.loan.amount == 250000
+    assert application.ai_consent is True
+
+
 def test_summary_saves_whether_green_discount_was_applied():
     from types import SimpleNamespace
     from al_ai.firestore_adapter import assessment_summary

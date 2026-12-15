@@ -2,10 +2,33 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    function roleIs(role) {
+      return request.auth != null && request.auth.token.get('role', 'applicant') == role;
+    }
+
+    function application(applicationId) {
+      return firestore.get(/databases/(default)/documents/applications/$(applicationId)).data;
+    }
+
+    function canReadAttachment(userId, applicationId) {
+      let record = application(applicationId);
+      return record.createdBy == userId
+        && (roleIs('underwriter')
+          || (roleIs('broker') && record.get('brokerUid', '') == request.auth.uid));
+    }
+
+    function canUploadAttachment(userId, applicationId) {
+      return roleIs('applicant') && request.auth.uid == userId
+        && (applicationId == 'mobile-' + userId
+          ? (!firestore.exists(/databases/(default)/documents/applications/$(applicationId))
+            && firestore.exists(/databases/(default)/documents/applicationDrafts/$(userId)))
+          : application(applicationId).createdBy == userId
+            && application(applicationId).status == 'Applied');
+    }
+
     match /mortgageApplications/{userId}/{applicationId}/{fileName} {
-      allow read, delete: if request.auth != null && request.auth.uid == userId;
-      allow create, update: if request.auth != null
-        && request.auth.uid == userId
+      allow get: if canReadAttachment(userId, applicationId);
+      allow create: if resource == null && canUploadAttachment(userId, applicationId)
         && request.resource.size <= 15 * 1024 * 1024
         && request.resource.contentType.matches('application/pdf|image/jpeg|image/png');
     }

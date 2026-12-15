@@ -10,6 +10,16 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
+    function roleIs(role) {
+      return signedIn() && request.auth.token.get('role', 'applicant') == role;
+    }
+
+    function canReadApplication(application) {
+      return roleIs('underwriter')
+        || (roleIs('broker')
+          && application.get('brokerUid', '') == request.auth.uid);
+    }
+
     match /users/{userId} {
       allow read, create, update, delete: if ownsUser(userId);
     }
@@ -30,13 +40,34 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /applicationDrafts/{userId} {
+      function hasSubmittedMobileApplication() {
+        let applicationId = 'mobile-' + userId;
+        return existsAfter(/databases/$(database)/documents/applications/$(applicationId));
+      }
+
+      allow get: if ownsUser(userId) && roleIs('applicant');
+      allow create: if ownsUser(userId) && roleIs('applicant')
+        && !request.resource.data.get('isApplicationSubmitted', false);
+      allow update: if ownsUser(userId) && roleIs('applicant')
+        && !resource.data.get('isApplicationSubmitted', false)
+        && (!request.resource.data.get('isApplicationSubmitted', false)
+          || (request.resource.data.keys().hasOnly([
+            'isApplicationSubmitted', 'status', 'submittedAt'
+          ])
+            && request.resource.data.isApplicationSubmitted == true
+            && request.resource.data.status == 'Applied'
+            && request.resource.data.submittedAt == request.time
+            && hasSubmittedMobileApplication()));
+    }
+
     match /applications/{applicationId} {
-      allow read: if signedIn();
-      allow create: if signedIn()
+      allow read: if canReadApplication(resource.data);
+      allow create: if roleIs('applicant')
         && request.resource.data.keys().hasOnly([
           'borrower', 'applicantEmail', 'phone', 'location',
           'loanRequested', 'status', 'timestamp', 'createdBy',
-          'applicationData', 'documents', 'consent'
+          'applicationData', 'mobileData', 'documents', 'consent'
         ])
         && request.resource.data.keys().hasAll([
           'borrower', 'applicantEmail', 'phone', 'location',
@@ -48,19 +79,37 @@ service cloud.firestore {
         && request.resource.data.location is string
         && request.resource.data.loanRequested is string
         && request.resource.data.status == 'Applied'
-        && request.resource.data.timestamp is timestamp
+        && request.resource.data.timestamp == request.time
         && request.resource.data.createdBy == request.auth.uid
-        && (!('applicationData' in request.resource.data)
-          || request.resource.data.applicationData is map)
+        && (applicationId.matches('mobile-.*')
+          ? (applicationId == 'mobile-' + request.auth.uid
+            && request.resource.data.mobileData is map
+            && getAfter(/databases/$(database)/documents/applicationDrafts/$(request.auth.uid))
+              .data.isApplicationSubmitted == true
+            && !('applicationData' in request.resource.data))
+          : (!('mobileData' in request.resource.data)
+            && (!('applicationData' in request.resource.data)
+              || request.resource.data.applicationData is map)))
         && (!('documents' in request.resource.data)
           || request.resource.data.documents is list)
         && (!('consent' in request.resource.data)
           || request.resource.data.consent is map);
-      allow update, delete: if signedIn();
+      allow update: if roleIs('underwriter')
+        && resource.data.status == 'Applied'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'underwriterDecision'])
+        && request.resource.data.status in ['Approved', 'Declined']
+        && request.resource.data.underwriterDecision.keys()
+          .hasOnly(['decision', 'decidedBy', 'decidedAt'])
+        && request.resource.data.underwriterDecision.decision
+          == (request.resource.data.status == 'Approved' ? 'approved' : 'declined')
+        && request.resource.data.underwriterDecision.decidedBy == request.auth.uid
+        && request.resource.data.underwriterDecision.decidedAt == request.time;
 
       match /aiAssessments/{assessmentId} {
-        allow read: if signedIn();
-        allow write: if false;
+        allow read: if canReadApplication(
+          get(/databases/$(database)/documents/applications/$(applicationId)).data
+        );
       }
     }
   }

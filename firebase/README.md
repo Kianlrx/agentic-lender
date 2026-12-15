@@ -1,74 +1,51 @@
 # Firebase setup
 
-The web and Android clients are configured for the same Firebase project:
-`benchodlender`. The Android `google-services.json` package name is
-`com.example.agenticlender`. Firebase client configuration identifies a
-project; it is not an Admin SDK credential.
+The web and Android apps use the `benchodlender` Firebase project. In Firebase, enable Email/Password sign-in, Cloud Firestore in Native mode, and Cloud Storage. Register the Android package `com.example.agenticlender` and place its `google-services.json` in `mobile-app/app/`.
 
-## One-time console setup
+## Mortgage application access
 
-1. Sign in to the Firebase Console for `benchodlender`.
-2. Create/enable Cloud Firestore in Native mode.
-3. Create/enable the Cloud Storage bucket used by the web application.
-4. In Authentication, enable the Email/Password sign-in provider.
-5. Ensure the Android app is registered as `com.example.agenticlender` and
-   download its `google-services.json` to `mobile-app/app/`.
-6. Install the Firebase CLI, sign in, and select the `benchodlender` project
-   if it is not already selected:
+| Account | Permissions |
+|---|---|
+| Applicant | Sign up, prepare a private Android draft, and submit an application. Submitted forms are write-only for applicants. Android keeps a receipt. |
+| Broker | Read applications, AI assessments, and attachments assigned to the broker's Firebase UID. |
+| Underwriter | Read all submitted applications and record one approval or decline per application. Run consented AI assessments. |
 
-   ```powershell
-   npm.cmd install --global firebase-tools
-   firebase login
-   firebase use benchodlender
-   ```
+Firestore rules protect application data and AI assessments. Storage rules read the corresponding Firestore application when authorizing attachment downloads. The AI API checks the underwriter claim before using its Admin SDK credentials. User profiles and private chats use their existing owner permissions.
 
-## Deploy Firebase rules
+The Android flow uses one submission per Firebase account. The web form can submit multiple applications.
 
-From the repository root:
+## Provision staff and assign applications
+
+Run the access script from the repository root with Firebase Admin credentials in Application Default Credentials and the `firebase-admin` dependency from `ai-engine/requirements.txt`. Verify the staff account and copy its UID from Firebase Authentication before assigning a role. Broker assignments use the email of an existing account with the broker claim.
 
 ```powershell
-firebase deploy --only firestore:rules,firestore:indexes,storage
+python firebase/manage_access.py --project benchodlender set-role UNDERWRITER_UID underwriter
+python firebase/manage_access.py --project benchodlender set-role BROKER_UID broker
+python firebase/manage_access.py --project benchodlender assign-broker APPLICATION_ID broker@example.org
+python firebase/manage_access.py --project benchodlender unassign-broker APPLICATION_ID
 ```
 
-The root `firebase.json` points to the rules, index, and Storage rules files in
-this folder. The current client queries do not require composite indexes.
+Ask staff to sign in again after provisioning so their ID tokens carry the new claims. To remove broker access to an application immediately, clear its assignment. Role changes take effect as clients obtain updated ID tokens.
 
-## Data collections used today
+## Test and deploy
 
-- `users/{uid}`: a mobile user's profile; only that authenticated user can
-  access their own document.
-- `chats/{uid}/messages/{messageId}`: a mobile user's messages; only that
-  authenticated user can read or add messages to their own chat.
-- `applications/{applicationId}`: web application records. Temporarily, any
-  signed-in user can read, update, and delete every record; creating a record
-  still requires `createdBy` to match that user's UID. Mortgage applications
-  store the step responses in `applicationData` and document metadata in
-  `documents`.
-- `applications/{applicationId}/aiAssessments/{assessmentId}`: any signed-in
-  user can read the detailed agent outputs for the prototype application view.
-  Client writes are denied; the AI engine writes with its Admin SDK.
-- `mortgageApplications/{uid}/{applicationId}/{fileName}`: uploaded mortgage
-  documents. Storage rules restrict uploads, reads, and deletes to the
-  authenticated owner, and allow only PDF, JPEG, or PNG files up to 15 MB.
-- `settings/riskThresholds`: the AI engine accesses this using the Firebase
-  Admin SDK. The service account bypasses client rules. No client access is
-  granted by these rules.
+Install the Firebase CLI and a Java version supported by the emulator. From the repository root, run the rules tests in the demo project.
 
-The mortgage form collects AI-analysis consent and income, debt, deposit,
-property, and other details under `applicationData`. The AI engine maps these
-(`ai-engine/al_ai/web_form.py`) and, through the Admin SDK, adds an
-`aiAssessment` summary to the application. Under the temporary broad update
-rule, any signed-in user can also change that field. The engine refuses to
-analyze a record without
-`consent.aiAnalysis == true`; see [the AI engine README](../ai-engine/README.md).
+```powershell
+npm.cmd --prefix web-app install
+firebase emulators:exec --project demo-agentic-lender --only firestore,storage "npm.cmd --prefix web-app run test:rules"
+```
 
-## Security limitations
+For the first rollout, apply the new rules before enabling broker accounts. Then clear any unverified `brokerUid` values and backfill assignments from a trusted source. The earlier rules allowed clients to modify application data, including owner and decision fields.
 
-Application access is deliberately broad for this prototype: any authenticated
-account can read, edit, or delete every application, including sensitive
-borrower data and AI assessments. This is not suitable for real applicant data.
-Uploaded documents in Storage remain owner-restricted. Before using real data,
-replace this temporary policy with trusted applicant, broker, and underwriter
-roles and test the rules in the Firebase Emulator Suite. Never place a
-service-account JSON file in the repository; the root `.gitignore` excludes
-common service-account names.
+Underwriters can read existing web and flat Android submissions. Before switching Android clients over, copy any verified, unfinished Android draft into `applicationDrafts/{uid}`. The old app sometimes kept two copies of a record. Use the verified owner UID and the most recent legitimate saved form.
+
+Android now uploads attachments to `mortgageApplications/{uid}/mobile-{uid}/` and stores object paths. Before exposing any legacy attachments to staff, verify ownership, move them into the matching application folder, and revoke previously issued download tokens for legacy objects. Configure the Storage bucket's [browser CORS policy](https://firebase.google.com/docs/storage/web/download-files#cors_configuration) for the web app origins so staff can download attachments through the authenticated SDK.
+
+Release the updated web app, Android app, and AI API with the rules. Older clients rely on application permissions that the new rules remove. Run the deploy command from the repository root.
+
+```powershell
+firebase deploy --project benchodlender --only firestore:rules,storage
+```
+
+Firebase may prompt you to grant the Storage Rules service agent access to Firestore. Accept that prompt for the project to enable cross-service attachment checks.

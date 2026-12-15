@@ -84,6 +84,8 @@ def claim_application_for_analysis(application_ref, started_by: str) -> dict:
 
         application = snapshot.to_dict() or {}
         consent = application.get("consent")
+        if consent is None and "applicationData" not in application and "mobileData" not in application:
+            consent = {"aiAnalysis": application.get("consent_aiAnalysis")}
         if not isinstance(consent, dict) or consent.get("aiAnalysis") is not True:
             raise MissingConsent
 
@@ -109,6 +111,9 @@ def claim_application_for_analysis(application_ref, started_by: str) -> dict:
 
 @app.post("/applications/{application_id}/analysis")
 def start_analysis(application_id: str, user: dict = Depends(authenticated_user)) -> dict:
+    if user.get("role") != "underwriter":
+        raise HTTPException(status_code=403, detail="Only underwriters can start an AI assessment.")
+
     application_ref = fs.db().collection("applications").document(application_id)
     try:
         application_data = claim_application_for_analysis(application_ref, user["uid"])

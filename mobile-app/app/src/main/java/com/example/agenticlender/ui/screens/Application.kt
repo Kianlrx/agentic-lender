@@ -39,10 +39,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
-import com.google.firebase.storage.FirebaseStorage
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.agenticlender.data.ApplicationRepository
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 import androidx.compose.material3.Badge
@@ -1921,9 +1920,10 @@ fun DocumentUploadScreen(
 ) {
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
-    val db = remember { FirebaseFirestore.getInstance() }
+    val repository = remember { ApplicationRepository() }
+    val scope = rememberCoroutineScope()
     val currentUser = auth.currentUser
-    val uid = currentUser?.uid ?: "anonymous"
+    val uid = currentUser?.uid
 
     val uiState by viewModel.uiState.collectAsState()
     val appData = uiState.applicationData
@@ -1977,63 +1977,30 @@ fun DocumentUploadScreen(
                 }
             } catch (_: Exception) {}
 
-            if (fileSizeMb > 10.0) {
+            if (uid == null) {
+                uploadErrorMessage = "Sign in to upload a document."
+            } else if (fileSizeMb > 10.0) {
                 uploadErrorMessage = String.format(Locale.getDefault(), "File size exceeds 10 MB limit! (Selected: %.1f MB)", fileSizeMb)
             } else {
-                val storageRef = FirebaseStorage.getInstance().reference
-                    .child("documents")
-                    .child(uid)
-                    .child("${docId}_${System.currentTimeMillis()}_$fileName")
-
                 isUploading = true
                 uploadErrorMessage = null
-
-                storageRef.putFile(uri)
-                    .addOnSuccessListener {
-                        storageRef.downloadUrl.addOnSuccessListener { uriRes: Uri ->
-                            isUploading = false
-                            val downloadUrl = uriRes.toString()
-                            val formattedSize = if (fileSizeMb > 0) String.format(Locale.getDefault(), "%.1f MB", fileSizeMb) else "1.8 MB"
-
-                            val docData = hashMapOf<String, Any?>(
-                                "id" to docId,
-                                "title" to docTitle,
-                                "status" to "UPLOADED",
-                                "fileName" to fileName,
-                                "fileSize" to formattedSize,
-                                "fileType" to mimeType,
-                                "downloadUrl" to downloadUrl,
-                                "uploadedAt" to Timestamp.now(),
-                                "rejectionReason" to null
-                            )
-
-                            db.collection("users").document(uid).collection("documents").document(docId)
-                                .set(docData, SetOptions.merge())
-                            db.collection("applications").document(uid).collection("documents").document(docId)
-                                .set(docData, SetOptions.merge())
-
-                            val flagMap = when (docId) {
-                                "passport" -> { isPassportUploaded = true; hashMapOf<String, Any?>("isPassportUploaded" to true) }
-                                "payslips" -> { isPayslipUploaded = true; hashMapOf<String, Any?>("isPayslipUploaded" to true) }
-                                "bank_statements" -> { isBankStatementUploaded = true; hashMapOf<String, Any?>("isBankStatementUploaded" to true) }
-                                "utility_bill" -> { isAddressProofUploaded = true; hashMapOf<String, Any?>("isAddressProofUploaded" to true) }
-                                else -> hashMapOf<String, Any?>()
-                            }
-                            if (flagMap.isNotEmpty()) {
-                                viewModel.saveDraftData(flagMap)
-                            }
-
-                            selectedDocToUpload = null
-                            showOptionModal = null
-                        }.addOnFailureListener { exc ->
-                            isUploading = false
-                            uploadErrorMessage = "Failed to obtain download URL: ${exc.localizedMessage}"
+                scope.launch {
+                    try {
+                        repository.uploadAttachment(uid, uri, docId, docTitle, fileName, mimeType)
+                        when (docId) {
+                            "passport" -> isPassportUploaded = true
+                            "payslips" -> isPayslipUploaded = true
+                            "bank_statements" -> isBankStatementUploaded = true
+                            "utility_bill" -> isAddressProofUploaded = true
                         }
-                    }
-                    .addOnFailureListener { exc ->
+                        selectedDocToUpload = null
+                        showOptionModal = null
+                    } catch (error: Exception) {
+                        uploadErrorMessage = "Upload failed: ${error.localizedMessage}"
+                    } finally {
                         isUploading = false
-                        uploadErrorMessage = "Upload failed: ${exc.localizedMessage}"
                     }
+                }
             }
         }
     }

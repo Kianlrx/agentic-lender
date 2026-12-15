@@ -160,7 +160,7 @@ fun UserDashboard(
         }
 
         // Fetch application data and calculate real metrics with real-time listener
-        db.collection("applications").document(uid).addSnapshotListener { appDoc, _ ->
+        db.collection("applicationDrafts").document(uid).addSnapshotListener { appDoc, _ ->
             if (appDoc != null && appDoc.exists()) {
                 hasActiveApplication = true
 
@@ -395,7 +395,7 @@ fun UserDashboard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isSubmitted) "Application Review Process" else "Application Status",
+                            text = if (isSubmitted) "Application submitted" else "Application Status",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -476,6 +476,7 @@ fun UserDashboard(
                     ) {
                         Button(
                             onClick = onNavigateToApplication,
+                            enabled = !isSubmitted,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.White,
@@ -483,12 +484,13 @@ fun UserDashboard(
                             )
                         ) {
                             Text(
-                                text = if (isSubmitted) "View Review Status" else "Open Application Hub",
+                                text = if (isSubmitted) "Submitted" else "Open Application Hub",
                                 fontWeight = FontWeight.Bold
                             )
                         }
 
                         OutlinedButton(
+                            enabled = !isSubmitted,
                             onClick = {
                                 if (hasActiveApplication &&
                                     applicationStatus != AppWorkflowStatus.CLOSED &&
