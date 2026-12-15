@@ -36,7 +36,7 @@ function isReadyToMint(application) {
 
 // readPropertyText returns the Eircode or property address, from the web form or the mobile app layout.
 function readPropertyText(application) {
-  const formData = application.applicationData || application;
+  const formData = application.applicationData || application.mobileData || application; //covers the web form, the new mobile layout and the old mobile layout
   return formData.eircode || formData.propertyAddress;
 }
 
@@ -60,7 +60,7 @@ function findProblem(application) {
 
 // toMintArguments turns a firestore application into the 10 mintLoan inputs, in contract order.
 function toMintArguments(applicationId, application) {
-  const formData = application.applicationData || application; //web form nests fields, mobile app keeps them at the top
+  const formData = application.applicationData || application.mobileData || application; //covers the web form, the new mobile layout and the old mobile layout
   return [
     applicationId,
     application.createdBy || application.borrowerUid,
