@@ -46,7 +46,7 @@
 }
 
 .mortgage-progress-track {
-  height: 9px;
+  height: 4px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--muted-bg);
@@ -56,12 +56,12 @@
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 180ms ease;
+
 }
 
 .mortgage-step-list {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
   gap: 0.5rem;
   margin: 1rem 0 0;
   padding: 0;
@@ -70,6 +70,7 @@
 
 .mortgage-step-list li {
   display: grid;
+  align-content: start;
   justify-items: center;
   gap: 0.35rem;
   min-width: 0;
@@ -105,7 +106,7 @@
 .mortgage-step-name {
   overflow: hidden;
   max-width: 100%;
-  font-size: 0.72rem;
+  font-size: 13px;
   line-height: 1.2;
   text-overflow: ellipsis;
 }
@@ -119,27 +120,18 @@
 }
 
 .mortgage-section-heading {
-  padding: 1.25rem 1.5rem;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
   background: var(--panel-raised);
 }
 
-.mortgage-section-heading > span {
-  color: var(--link);
-  font-size: 0.76rem;
-  font-weight: 500;
-}
 
 .mortgage-section-heading h3 {
-  margin: 0.2rem 0;
+  margin: 0;
   font-size: 1.3rem;
 }
 
-.mortgage-section-heading p {
-  margin: 0;
-  color: var(--muted-text);
-  font-size: 0.9rem;
-}
 
 .mortgage-step-content {
   padding: 1.5rem;
@@ -167,7 +159,7 @@
 }
 
 .mortgage-required-marker {
-  color: #b3261e;
+  color: #b54747;
 }
 
 .mortgage-field small,
@@ -381,8 +373,8 @@
 
 .secondary-button.mortgage-remove-button {
   margin-bottom: 0.25rem;
-  border-color: #b3261e;
-  background: #b3261e;
+  border-color: #b54747;
+  background: #b54747;
   color: #fff;
 }
 
@@ -392,7 +384,7 @@
 }
 
 .secondary-button.mortgage-remove-button:focus-visible {
-  outline: 2px solid #b3261e;
+  outline: 2px solid #b54747;
   outline-offset: 2px;
 }
 
@@ -442,7 +434,7 @@
 }
 
 .mortgage-balance.is-balanced strong {
-  color: #25825d;
+  color: var(--link);
 }
 
 .mortgage-balance.is-unbalanced strong {
@@ -526,7 +518,7 @@
   }
 
   .mortgage-step-name {
-    font-size: 0.68rem;
+    font-size: 12px;
   }
 
   .mortgage-section-heading,

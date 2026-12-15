@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { db } from './firebase';
+import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { getBlob, getStorage, ref } from 'firebase/storage';
+import { db, localRoles, findTestBroker } from './firebase';
 import './ApplicationView.css';
 
 const aiApiUrl = (import.meta.env.VITE_AI_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
 
 export const getApplicationStatusClassName = (status) => {
   const normalizedStatus = String(status || 'Applied').trim().toLowerCase();
-  if (normalizedStatus === 'applied') return 'is-applied';
+  if (['in review', 'under review', 'in_review'].includes(normalizedStatus)) return 'is-review';
+  if (['applied', 'pending'].includes(normalizedStatus)) return 'is-applied';
   if (normalizedStatus === 'approved') return 'is-approved';
   if (normalizedStatus === 'denied' || normalizedStatus === 'declined') return 'is-declined';
   return '';
@@ -73,9 +75,14 @@ const formatValue = (key, value) => {
   return String(humanize(value));
 };
 
-function renderSubmittedData(value) {
+function hasSubmittedValue(value) {
+  if (value && typeof value === 'object') return Object.values(value).some(hasSubmittedValue);
+  return value != null && value !== '';
+}
+
+function renderSubmittedData(value, field = '') {
   if (Array.isArray(value)) {
-    return value.length ? (
+    return hasSubmittedValue(value) ? (
       <ul className="submitted-data-array">
         {value.map((item, index) => <li key={index}>{renderSubmittedData(item)}</li>)}
       </ul>
@@ -88,17 +95,53 @@ function renderSubmittedData(value) {
     return (
       <dl className="submitted-data-list">
         {entries.map(([key, entry]) => (
-          <div key={key}>
+          <div key={key} className={typeof entry === "object" && hasSubmittedValue(entry) ? "record-group" : undefined}>
             <dt>{labelFor(key)}</dt>
-            <dd>{renderSubmittedData(entry)}</dd>
+            <dd>{renderSubmittedData(entry, key)}</dd>
           </div>
         ))}
       </dl>
     );
   }
 
+  if (['purchasePrice', 'loanAmount', 'grossAnnualSalary', 'netMonthlyPay', 'stampDuty', 'legalCosts', 'renovationCosts', 'balance', 'amount'].includes(field)
+    && Number.isFinite(Number(value))) {
+    return formatValue('amount', Number(value));
+  }
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return String(value);
+}
+
+function SubmittedSections({ data }) {
+  const { applicants, ...details } = data;
+  if (!Array.isArray(applicants) || !applicants.length || applicants.some(a => !a || typeof a !== 'object')) {
+    return renderSubmittedData(data);
+  }
+  return <>
+    {applicants.map((person, i) => {
+      const groups = { 'Work and income': {}, 'Assets and commitments': {}, 'Personal details': {} };
+      for (const [key, value] of Object.entries(person)) {
+        const group = /^(bankAccounts|otherAssets|loans|creditCards|maintenanceAndChildcare|monthlyRent)$/.test(key)
+          ? 'Assets and commitments'
+          : /employ|occupation|contract|salary|pay|income|currency|overtime|bonus|commission|business|ownership|profit|accountant/i.test(key)
+            ? 'Work and income' : 'Personal details';
+        groups[group][key] = value;
+      }
+      return <React.Fragment key={i}>
+        {applicants.length > 1 && <h3>Applicant {i + 1} · {person.legalName}</h3>}
+        {Object.entries(groups).map(([title, fields]) => (
+          <details className="case-section" key={title} open={title !== 'Personal details'}>
+            <summary>{title}</summary>
+            {renderSubmittedData(fields)}
+          </details>
+        ))}
+      </React.Fragment>;
+    })}
+    <details className="case-section">
+      <summary>Property, loan, funding and declarations</summary>
+      {renderSubmittedData(details)}
+    </details>
+  </>;
 }
 
 function AgentCard({ agent }) {
@@ -162,8 +205,9 @@ function AgentCard({ agent }) {
 export default function ApplicationView({
   application: initialApplication,
   user,
+  isUnderwriter,
+  canEditContact,
   onBack,
-  onDeleted,
   onDecisionComplete
 }) {
   const [application, setApplication] = useState(initialApplication);
@@ -173,10 +217,9 @@ export default function ApplicationView({
   const [analysisError, setAnalysisError] = useState('');
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [actionError, setActionError] = useState('');
-  const [editMode, setEditMode] = useState(false);
-  const [editBusy, setEditBusy] = useState(false);
-  const [editFields, setEditFields] = useState({});
-  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState('');
+  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     setApplication(initialApplication);
@@ -185,12 +228,16 @@ export default function ApplicationView({
   useEffect(() => onSnapshot(
     doc(db, 'applications', initialApplication.id),
     snapshot => {
-      if (snapshot.exists()) setApplication({ id: snapshot.id, ...snapshot.data() });
+      if (snapshot.exists()) {
+        setApplication({ ...snapshot.data(), id: snapshot.id });
+      } else {
+        setUnavailable(true);
+      }
     },
-    error => setActionError(`Could not refresh application: ${error.message}`)
+    () => setUnavailable(true)
   ), [initialApplication.id]);
 
-  const hasConsent = application.consent?.aiAnalysis === true;
+  const hasConsent = application.consent?.aiAnalysis === true || application.consent_aiAnalysis === true;
   const assessmentId = application.aiAssessment?.assessmentId;
   useEffect(() => {
     setAssessment(null);
@@ -203,38 +250,6 @@ export default function ApplicationView({
       error => setAssessmentError(error.message)
     );
   }, [assessmentId, hasConsent, initialApplication.id]);
-
-  const beginEditing = () => {
-    setEditFields({
-      borrower: application.borrower || '',
-      applicantEmail: application.applicantEmail || '',
-      phone: application.phone || '',
-      location: application.location || '',
-      loanRequested: application.loanRequested || ''
-    });
-    setActionError('');
-    setEditMode(true);
-  };
-
-  const saveChanges = async (event) => {
-    event.preventDefault();
-    setEditBusy(true);
-    setActionError('');
-    try {
-      await updateDoc(doc(db, 'applications', application.id), {
-        borrower: editFields.borrower.trim(),
-        applicantEmail: editFields.applicantEmail.trim(),
-        phone: editFields.phone.trim(),
-        location: editFields.location.trim(),
-        loanRequested: editFields.loanRequested
-      });
-      setEditMode(false);
-    } catch (error) {
-      setActionError(`Could not update application: ${error.message}`);
-    } finally {
-      setEditBusy(false);
-    }
-  };
 
   const startAnalysis = async () => {
     setAnalysisBusy(true);
@@ -261,6 +276,23 @@ export default function ApplicationView({
       setAnalysisError(error.message);
     } finally {
       setAnalysisBusy(false);
+    }
+  };
+
+  const saveChanges = async event => {
+    event.preventDefault();
+    const values = Object.fromEntries(new FormData(event.currentTarget));
+    setSaving(true);
+    setSaved('');
+    setActionError('');
+    try {
+      if (isUnderwriter) values.brokerUid = await findTestBroker(values.brokerEmail);
+      await updateDoc(doc(db, 'applications', application.id), values);
+      setSaved(isUnderwriter ? 'Broker assigned' : 'Contact details saved');
+    } catch (error) {
+      setActionError(error.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -291,16 +323,18 @@ export default function ApplicationView({
     }
   };
 
-  const deleteApplication = async () => {
-    if (!window.confirm(`Delete the application for ${application.borrower || 'this borrower'}? This cannot be undone.`)) return;
-    setDeleteBusy(true);
+  const downloadAttachment = async (attachment) => {
     setActionError('');
     try {
-      await deleteDoc(doc(db, 'applications', application.id));
-      onDeleted();
+      const file = await getBlob(ref(getStorage(), attachment.storagePath), 15 * 1024 * 1024);
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = attachment.fileName || 'attachment';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      setActionError(`Could not delete application: ${error.message}`);
-      setDeleteBusy(false);
+      setActionError(`Could not download attachment: ${error.message}`);
     }
   };
 
@@ -314,7 +348,15 @@ export default function ApplicationView({
       : 'Start AI analysis';
 
   const summary = application.aiAssessment || {};
-  const data = application.applicationData || {};
+  const submittedData = application.applicationData || application.mobileData
+    || ('consent_aiAnalysis' in application ? application : null);
+  const data = submittedData || {};
+  const attachmentPrefix = `mortgageApplications/${application.createdBy}/${application.id}/`;
+  const attachments = Array.isArray(application.documents)
+    ? application.documents.filter(item => typeof item?.storagePath === 'string'
+      && item.storagePath.startsWith(attachmentPrefix)
+      && /^[^/]+$/.test(item.storagePath.slice(attachmentPrefix.length)))
+    : [];
   const money = (value) => (value === '' || value == null || !Number.isFinite(Number(value))
     ? null
     : formatValue('amount', Number(value)));
@@ -323,9 +365,14 @@ export default function ApplicationView({
     : null;
 
   // facts the underwriter checks against the analysis, from the submitted form
+  const accounts = Array.isArray(data.applicants)
+    ? data.applicants.flatMap(person => Array.isArray(person?.bankAccounts) ? person.bankAccounts : [])
+    : [];
+  const balance = accounts.length && accounts.every(account => money(account?.balance))
+    ? money(accounts.reduce((sum, account) => sum + Number(account.balance), 0)) : null;
   const loanFacts = [
-    ['Loan requested', money(application.loanRequested)],
-    ['Purchase price', money(data.purchasePrice)],
+    ['Bank balances', balance],
+    ['Stamp duty', money(data.stampDuty)],
     ['Term', data.loanTermYears ? `${data.loanTermYears} years` : null],
     ['Rate', data.rateType === 'Fixed' && data.fixedTermYears ? `Fixed, ${data.fixedTermYears} years` : data.rateType],
     ['Repayment', data.repaymentType],
@@ -358,6 +405,15 @@ export default function ApplicationView({
     </dl>
   );
 
+  if (unavailable) {
+    return (
+      <section className="application-view">
+        <button type="button" className="application-view-back" onClick={onBack}>Back to applications</button>
+        <p role="status">Application unavailable.</p>
+      </section>
+    );
+  }
+
   return (
     <section className="application-view">
       <button type="button" className="application-view-back" onClick={onBack}>← Back to applications</button>
@@ -371,47 +427,52 @@ export default function ApplicationView({
           </div>
           <p className="application-view-subtitle">
             {[
-              application.applicantEmail,
-              application.phone,
-              application.location,
               submittedAt ? `Submitted ${submittedAt}` : null,
               `ID ${application.id}`
             ].filter(Boolean).join(' · ')}
           </p>
         </div>
-        {!editMode ? <button type="button" className="secondary-button" onClick={beginEditing}>Edit details</button> : null}
       </header>
-
-      {editMode ? (
-        <form onSubmit={saveChanges} className="application-view-panel application-edit-form">
-          {[
-            ['borrower', 'Borrower name', 'text'],
-            ['applicantEmail', 'Email', 'email'],
-            ['phone', 'Phone', 'tel'],
-            ['location', 'Location', 'text'],
-            ['loanRequested', 'Loan requested (€)', 'number']
-          ].map(([key, label, type]) => (
-            <label key={key}>{label}
-              <input
-                type={type}
-                min={type === 'number' ? '1' : undefined}
-                required
-                value={editFields[key] || ''}
-                onChange={event => setEditFields({ ...editFields, [key]: event.target.value })}
-              />
-            </label>
-          ))}
-          <div className="application-view-actions">
-            <button type="submit" className="primary-button" disabled={editBusy}>{editBusy ? 'Saving...' : 'Save changes'}</button>
-            <button type="button" className="secondary-button" disabled={editBusy} onClick={() => setEditMode(false)}>Cancel</button>
-          </div>
-        </form>
-      ) : null}
 
       {actionError ? <p className="application-view-error" role="alert">{actionError}</p> : null}
 
+      <dl className="case-metrics">
+        {[
+          ['Loan requested', money(application.loanRequested ?? data.loanAmount)],
+          ['Purchase price', money(data.purchasePrice)],
+          ['Loan / price', data.purchasePrice > 0 && money(application.loanRequested ?? data.loanAmount)
+            ? Number((100 * (application.loanRequested ?? data.loanAmount) / data.purchasePrice).toFixed(2)) + '%' : null],
+          ...(Array.isArray(data.applicants) ? data.applicants.flatMap((person, i) => {
+            const suffix = data.applicants.length > 1 ? ' · ' + (i + 1) : '';
+            return [['Gross annual salary' + suffix, money(person?.grossAnnualSalary)],
+              ['Net monthly pay' + suffix, money(person?.netMonthlyPay)]];
+          }) : [])
+        ].filter(([, value]) => value).map(([label, value]) =>
+          <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
       <div className="application-layout">
         <div className="application-main">
+          <section className="application-view-panel">
+            <h2>Borrower contact</h2>
+            {canEditContact ? (
+              <form className="application-edit-form" onSubmit={saveChanges} onChange={() => setSaved('')}>
+                <label>Email<input name="applicantEmail" type="email" required defaultValue={application.applicantEmail} /></label>
+                <label>Phone<input name="phone" type="tel" required defaultValue={application.phone} /></label>
+                <label>Location<input name="location" defaultValue={application.location} /></label>
+                <div className="application-view-actions"><button disabled={saving} className="primary-button">Save changes</button></div>
+              </form>
+            ) : factList([['Email', application.applicantEmail], ['Phone', application.phone], ['Location', application.location || '—']])}
+            {localRoles && isUnderwriter && (
+              <details className="broker-details">
+                <summary>{application.brokerEmail ? 'Broker · ' + application.brokerEmail : 'Assign broker'}</summary>
+                <form className="assign-broker" onSubmit={saveChanges} onChange={() => setSaved('')}>
+                  <label>Broker email<input type="email" name="brokerEmail" required defaultValue={application.brokerEmail} /></label>
+                  <button className="secondary-button" disabled={saving}>Assign broker</button>
+                </form>
+              </details>
+            )}
+            {saved && <p role="status" className="success-message">{saved}</p>}
+          </section>
           {hasConsent ? (
             <section className="application-view-panel ai-assessment-panel">
               <div className="application-view-section-heading">
@@ -419,7 +480,7 @@ export default function ApplicationView({
                   <h2>AI analysis</h2>
                   <p>Decision support only. The underwriter makes the final lending decision.</p>
                 </div>
-                {!analysisComplete ? (
+                {isUnderwriter && !localRoles && !analysisComplete ? (
                   <button
                     type="button"
                     className="primary-button start-analysis-button"
@@ -441,7 +502,7 @@ export default function ApplicationView({
               {aiStatus === 'not_assessed' ? (
                 <p className="application-view-notice">{summary.reason || 'The application was not assessed.'}</p>
               ) : null}
-              {!aiStatus ? <p className="application-view-notice">No AI assessment has been run for this application yet.</p> : null}
+              {!aiStatus ? <p className="application-view-notice">{localRoles ? 'AI analysis is offline in the test portal.' : 'No AI assessment has been run for this application yet.'}</p> : null}
 
               {analysisComplete ? (
                 <>
@@ -484,22 +545,31 @@ export default function ApplicationView({
             </section>
           ) : (
             <section className="application-view-panel no-consent-panel">
-              <p>AI analysis unavailable because the applicant has not given consent.</p>
+              <p>The applicant hasn’t consented to AI analysis.</p>
             </section>
           )}
 
           <section className="application-view-panel">
-            {application.applicationData ? (
-              <details className="application-submitted-data">
-                <summary>Full submitted application</summary>
-                {renderSubmittedData(application.applicationData)}
-              </details>
+            {submittedData ? (
+              <div className="application-submitted-data">
+                <h2>Submitted application</h2>
+                <SubmittedSections data={submittedData} />
+              </div>
             ) : <p className="application-view-notice">No submitted form data on this record.</p>}
-            <div className="application-view-delete">
-              <button type="button" className="delete-application-button" onClick={deleteApplication} disabled={deleteBusy}>
-                {deleteBusy ? 'Deleting...' : 'Delete application'}
-              </button>
-            </div>
+            {attachments.length > 0 ? (
+              <>
+                <h2>Supporting documents</h2>
+                <ul>
+                  {attachments.map(attachment => (
+                    <li key={attachment.storagePath}>
+                      <button type="button" className="secondary-button" onClick={() => downloadAttachment(attachment)}>
+                        Download {attachment.title || attachment.fileName || 'attachment'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </section>
         </div>
 
@@ -508,15 +578,15 @@ export default function ApplicationView({
             <h2>Underwriter decision</h2>
             {analysisComplete && summary.recommendation ? (
               <p>AI recommends <strong>{formatValue('recommendation', summary.recommendation).toLowerCase()}</strong></p>
-            ) : <p>No AI recommendation yet</p>}
-            <div className="application-view-actions">
+            ) : <p>{application.status === 'Applied' ? 'Awaiting an underwriter’s decision' : application.status}</p>}
+            {isUnderwriter && application.status === 'Applied' ? <div className="application-view-actions">
               <button type="button" className="approve-button" onClick={() => recordDecision('approve')} disabled={decisionBusy}>
                 Approve
               </button>
               <button type="button" className="deny-button" onClick={() => recordDecision('deny')} disabled={decisionBusy}>
                 Deny
               </button>
-            </div>
+            </div> : null}
           </section>
 
           {loanFacts.length ? (

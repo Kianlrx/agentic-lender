@@ -1,19 +1,31 @@
 import React, { Suspense, lazy, useRef, useState, useEffect } from 'react';
 import './App.css';
-import { auth, db } from './firebase';
-import ApplicationView, { getApplicationStatusClassName } from './ApplicationView';
+import { auth, db, localRoles, provisionTestRole } from './firebase';
+import { Applications, Portfolio } from './Applications';
+import ApplicationView from './ApplicationView';
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
-  onAuthStateChanged,
+  onIdTokenChanged,
   reauthenticateWithCredential,
   signInWithEmailAndPassword,
   signOut,
   updatePassword
 } from 'firebase/auth';
-import { collection, doc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, where } from 'firebase/firestore';
 
 const MortgageApplication = lazy(() => import('./MortgageApplication'));
+
+const emptySearch = {
+  borrower: '',
+  applicantEmail: '',
+  phone: '',
+  location: '',
+  minimumAmount: '',
+  maximumAmount: '',
+  fromDate: '',
+  toDate: ''
+};
 
 const inputStyle = {
   boxSizing: 'border-box',
@@ -22,10 +34,6 @@ const inputStyle = {
 
 const fieldStyle = { display: 'grid', gap: '8px', marginBottom: '16px' };
 
-// 300000 -> €300,000
-const formatEuro = (amount) => amount != null && amount !== '' && Number.isFinite(Number(amount))
-  ? new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(amount))
-  : 'No amount';
 const panelStyle = {
   background: 'var(--panel-bg)',
   padding: '1.5rem',
@@ -44,8 +52,10 @@ const getErrorMessage = (error) => error instanceof Error ? error.message : 'An 
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [role, setRole] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authMode, setAuthMode] = useState('login');
+  const [registrationRole, setRegistrationRole] = useState('applicant');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
@@ -59,16 +69,7 @@ export default function App() {
   const mortgageSubmittingRef = useRef(false);
   const [page, setPage] = useState('pipeline');
   const [applicationReturnPage, setApplicationReturnPage] = useState('pipeline');
-  const [searchFields, setSearchFields] = useState({
-    borrower: '',
-    applicantEmail: '',
-    phone: '',
-    location: '',
-    minimumAmount: '',
-    maximumAmount: '',
-    fromDate: '',
-    toDate: ''
-  });
+  const [searchFields, setSearchFields] = useState(emptySearch);
   const [submittedSearch, setSubmittedSearch] = useState(null);
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [applicationActionSuccess, setApplicationActionSuccess] = useState('');
@@ -83,6 +84,12 @@ export default function App() {
   );
   const [themeOverride, setThemeOverride] = useState(null);
   const theme = themeOverride || (systemPrefersDark ? 'dark' : 'light');
+  const isApplicant = role === 'applicant';
+  const isStaff = role === 'broker' || role === 'underwriter';
+  const canSubmit = isApplicant || (localRoles && role === 'underwriter');
+  const canTrack = localRoles && isApplicant;
+  const canOpenSelectedApplication = selectedApplication
+    && pipeline.some(application => application.id === selectedApplication.id);
 
   useEffect(() => {
     const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -91,17 +98,53 @@ export default function App() {
     return () => colorScheme.removeEventListener('change', updateSystemPreference);
   }, []);
 
-  useEffect(() => onAuthStateChanged(auth, (currentUser) => {
-    setUser(currentUser);
-    setPipelineLoading(Boolean(currentUser));
-    setAuthLoading(false);
-  }, (error) => {
-    setAuthError(error.message);
-    setAuthLoading(false);
-  }), []);
+  useEffect(() => {
+    let revision = 0;
+    let identity;
+    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
+      const currentRevision = ++revision;
+      try {
+        const token = currentUser ? await currentUser.getIdTokenResult() : null;
+        if (currentRevision !== revision) return;
+        const nextRole = token ? token.claims.role ?? 'applicant' : null;
+        const nextIdentity = JSON.stringify([currentUser?.uid, nextRole]);
+        if (identity !== nextIdentity) {
+          identity = nextIdentity;
+          setSearchFields(emptySearch);
+          setProfileError('');
+          setProfileSuccess('');
+          setCurrentPassword('');
+          setNewPassword('');
+          setConfirmPassword('');
+          setPipeline([]);
+          setSelectedApplication(null);
+          setSubmittedSearch(null);
+          setApplicationActionSuccess('');
+          setMortgageSubmitError('');
+          setPage(nextRole === 'applicant' ? 'submit' : 'pipeline');
+        }
+        setUser(currentUser);
+        setRole(nextRole);
+      } catch (error) {
+        if (currentRevision !== revision) return;
+        identity = undefined;
+        setUser(currentUser);
+        setRole(null);
+        setPipeline([]);
+        setSelectedApplication(null);
+        setAuthError(error.message);
+      } finally {
+        if (currentRevision === revision) setAuthLoading(false);
+      }
+    });
+    return () => {
+      revision++;
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || (!isStaff && !canTrack)) {
       setPipeline([]);
       setPipelineLoading(false);
       return;
@@ -110,31 +153,48 @@ export default function App() {
     setPipelineLoading(true);
     setPipelineError('');
 
-    const unsubscribe = onSnapshot(collection(db, 'applications'), (querySnapshot) => {
-      const apps = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setPipeline(apps);
+    const applications = collection(db, 'applications');
+    const pipelineQuery = role === 'broker'
+      ? query(applications, where('brokerUid', '==', user.uid))
+      : canTrack ? query(applications, where('createdBy', '==', user.uid)) : applications;
+    const unsubscribe = onSnapshot(pipelineQuery, { includeMetadataChanges: true }, (querySnapshot) => {
+      setPipeline(querySnapshot.metadata.fromCache ? [] :
+        querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }))
+          .sort((a, b) => getApplicationDate(b.timestamp).localeCompare(getApplicationDate(a.timestamp))));
+      if (querySnapshot.metadata.fromCache) return;
       setPipelineLoading(false);
       setPipelineError('');
     }, (error) => {
       console.error("Error reading from Firebase:", error);
+      setPipeline([]);
       setPipelineError(error.message);
       setPipelineLoading(false);
     });
 
     return unsubscribe;
-  }, [user]);
+  }, [user, role, isStaff, canTrack]);
 
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
     setAuthError('');
+    if (authBusy) return;
     setAuthBusy(true);
     try {
       if (authMode === 'register') {
-        await createUserWithEmailAndPassword(auth, email, password);
+        const account = await createUserWithEmailAndPassword(auth, email, password);
+        if (localRoles) {
+          try {
+            await provisionTestRole(account.user, registrationRole);
+          } catch (error) {
+            await account.user.delete().catch(() => signOut(auth));
+            throw error;
+          }
+        }
       } else {
         await signInWithEmailAndPassword(auth, email, password);
       }
       setPassword('');
+      setShowPassword(false);
     } catch (error) {
       setAuthError(error.message);
     } finally {
@@ -147,6 +207,10 @@ export default function App() {
     setAuthError('');
     try {
       await signOut(auth);
+      setAuthMode('login');
+      setRegistrationRole('applicant');
+      setShowPassword(false);
+      setEmail('');
     } catch (error) {
       setAuthError(error.message);
     }
@@ -176,7 +240,7 @@ export default function App() {
       });
 
       setApplicationActionSuccess('Application submitted');
-      setPage('pipeline');
+      setPage(isApplicant ? 'submit' : 'pipeline');
     } catch (error) {
       console.error('Error submitting mortgage application:', error);
       setMortgageSubmitError(
@@ -193,6 +257,7 @@ export default function App() {
   const openApplication = (application, returnPage) => {
     setSelectedApplication(application);
     setApplicationReturnPage(returnPage);
+    setPage('application_view');
     setApplicationActionSuccess('');
   };
 
@@ -257,21 +322,62 @@ export default function App() {
       && (!submittedSearch.toDate || (date && date <= submittedSearch.toDate));
   }) : [];
 
+  const activePage = page === 'application_view' ? applicationReturnPage
+    : page === 'application' ? (isApplicant ? 'submit' : 'pipeline') : page;
+  const startApplication = () => {
+    setApplicationActionSuccess('');
+    setPage('application');
+  };
+
   return (
     <div
-      className={!user ? 'auth-screen' : `app-screen theme-${theme}`}
+      className={!user || authBusy ? 'auth-screen' : `app-screen theme-${theme}`}
     >
       {authLoading ? <p>Checking your sign-in status...</p> : null}
 
-      {!authLoading && !user ? (
+      {!authLoading && (!user || authBusy) ? (
         <main className="auth-layout">
           <form onSubmit={handleAuthSubmit} className="auth-card">
             <section className="auth-intro">
-              <img className="auth-logo" src="/favicon.png" alt="AL Agentic Lender" />
-              <h1>{authMode === 'register' ? 'Create account' : 'Sign in'}</h1>
-              <p>{authMode === 'register' ? 'Create an account to access the application pipeline.' : 'to continue to Agentic Lender'}</p>
+              <div className="app-brand"><img src="/favicon.png" alt="" />Agentic Lender</div>
+              <div>
+                <h1>Mortgage portal</h1>
+                <p>Submit a mortgage application or review a case in your workspace.</p>
+              </div>
+              <svg className="roofline" aria-hidden="true" viewBox="0 0 400 164" fill="none" stroke="currentColor">
+                <circle cx="288" cy="50" r="32" fill="#c5a572" stroke="none" />
+                {[ -54, 46, 146, 246, 346 ].map((x, i) => (
+                  <g key={x} transform={`translate(${x} ${i === 2 ? 0 : 20})`} fill="#172b42">
+                    <path d="M66 56V24h12v40M0 164V74L50 32l50 42v90M-4 71l54-46 54 46M0 79h100" />
+                    <path d="M16 164v-30a12 12 0 0 1 24 0v30M16 136h24M21 164v-24h14v24" />
+                    {[[16,89],[58,89],[58,124]].map(([left,top]) => (
+                      <g key={left + '-' + top} transform={`translate(${left} ${top})`}>
+                        <rect width="24" height="23" fill={i === 2 ? '#287d78' : '#203e54'} />
+                        <path d="M12 0v23M0 10h24M-3 24h30" />
+                      </g>
+                    ))}
+                    <circle cx="50" cy="58" r="7" />
+                  </g>
+                ))}
+              </svg>
             </section>
-            <section className="auth-fields" aria-label={authMode === 'register' ? 'Register' : 'Sign in'}>
+            <section className="auth-fields">
+              <h2>{authMode === 'register' ? 'Create account' : 'Sign in'}</h2>
+              {localRoles && authMode === 'register' && (
+                <fieldset className="role-picker" disabled={authBusy}>
+                  <legend>Account type</legend>
+                  <div>
+                    {['Applicant', 'Broker', 'Underwriter'].map(label => (
+                      <label key={label}>
+                        <input type="radio" name="role" value={label.toLowerCase()}
+                          checked={registrationRole === label.toLowerCase()}
+                          onChange={event => setRegistrationRole(event.target.value)} />
+                        <span>{label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              )}
               <label className="auth-field">
                 <span>Email</span>
                 <input
@@ -279,7 +385,7 @@ export default function App() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Email"
+                  placeholder="name@example.com"
                   required
                 />
               </label>
@@ -303,7 +409,7 @@ export default function App() {
               <div className="auth-actions">
                 <button
                   type="button"
-                  className="auth-switch"
+                  className="auth-switch" disabled={authBusy}
                   onClick={() => {
                     setAuthMode(authMode === 'register' ? 'login' : 'register');
                     setAuthError('');
@@ -318,14 +424,11 @@ export default function App() {
               </div>
             </section>
           </form>
-          <footer className="auth-footer">
-            <span>Secure sign-in powered by Firebase</span>
-            <span>Agentic Lender</span>
-          </footer>
+          {localRoles && <footer>Local test environment · Firebase emulators</footer>}
         </main>
       ) : null}
 
-      {user ? (
+      {user && !authBusy ? (
         <div className="app-shell">
           <aside className="app-sidebar">
             <div className="app-brand">
@@ -334,14 +437,14 @@ export default function App() {
             </div>
             <nav aria-label="Main navigation" className="app-navigation">
               {[
-                ['pipeline', 'Pipeline'],
-                ['search', 'Search'],
+                ...(isStaff ? [['pipeline', 'Pipeline'], ['search', 'Search']] : []),
+                ...(isApplicant ? [['submit', 'My applications']] : []),
                 ['profile', 'Profile']
               ].map(([pageId, label]) => (
                 <a
                   key={pageId}
                   href={`#${pageId}`}
-                  aria-current={page === pageId ? 'page' : undefined}
+                  aria-current={activePage === pageId ? 'page' : undefined}
                   aria-label={label}
                   title={label}
                   onClick={(event) => {
@@ -352,7 +455,7 @@ export default function App() {
                     setPage(pageId);
                     setSelectedApplication(null);
                   }}
-                  className={`navigation-link${page === pageId ? ' is-active' : ''}`}
+                  className={`navigation-link${activePage === pageId ? ' is-active' : ''}`}
                 >
                   <svg
                     aria-hidden="true"
@@ -360,7 +463,7 @@ export default function App() {
                     viewBox="0 0 24 24"
                     className="navigation-icon"
                   >
-                    {pageId === 'pipeline' ? (
+                    {pageId === 'pipeline' || pageId === 'submit' ? (
                       <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />
                     ) : null}
                     {pageId === 'search' ? (
@@ -381,6 +484,7 @@ export default function App() {
               ))}
             </nav>
             <div className="sidebar-footer">
+              <strong>{role}{localRoles && ' · Test'}</strong>
               <span className="sidebar-user" title={user.email || ''}>{user.email}</span>
               <button type="button" onClick={handleSignOut} className="sign-out-button">Sign out</button>
             </div>
@@ -388,13 +492,36 @@ export default function App() {
           <main className="app-content">
           {authError ? <p role="alert" className="error-message">{authError}</p> : null}
 
-          {page === 'application' ? (
+          {(isApplicant && page === 'submit' || isStaff && page === 'pipeline') && (
+            <section>
+              <header className="pipeline-heading-row">
+                <div>
+                  <h2>{isApplicant ? 'My applications' : 'Mortgage applications'}</h2>
+                  <p>{isApplicant ? 'Apply for a mortgage' + (canTrack ? ' or check your application status.' : '.')
+                    : role === 'broker' ? 'Applications assigned to you' : 'All submitted applications'}</p>
+                </div>
+                {canSubmit && <button className="primary-button" onClick={startApplication}>New application</button>}
+              </header>
+              {applicationActionSuccess && <p role="status" className="success-message">{applicationActionSuccess}</p>}
+              {pipelineError && <p role="alert" className="error-message">{pipelineError}</p>}
+              {pipelineLoading && <p role="status">Loading applications…</p>}
+              {!pipelineLoading && !pipelineError && (isStaff || canTrack) && (
+                <>
+                  {isStaff && <Portfolio records={pipeline} />}
+                  <Applications records={pipeline} title={isApplicant ? 'Application progress' : 'Applications by date'}
+                    onOpen={isStaff ? item => openApplication(item, 'pipeline') : undefined} />
+                </>
+              )}
+            </section>
+          )}
+
+          {canSubmit && page === 'application' ? (
             <Suspense fallback={<p className="muted-message">Loading mortgage application...</p>}>
               <MortgageApplication
                 onCancel={() => {
                   if (!window.confirm('Exit this application? Your entered details will be lost.')) return;
                   setMortgageSubmitError('');
-                  setPage('pipeline');
+                  setPage(isApplicant ? 'submit' : 'pipeline');
                 }}
                 onSubmit={handleMortgageSubmit}
                 submitting={mortgageSubmitting}
@@ -403,41 +530,7 @@ export default function App() {
             </Suspense>
           ) : null}
 
-          {page === 'pipeline' ? (
-            <section>
-              <div className="pipeline-heading-row">
-                <h2 className="section-heading">Active pipeline</h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPage('application');
-                    setSelectedApplication(null);
-                  }}
-                  className="primary-button"
-                >
-                  New application
-                </button>
-              </div>
-              {pipelineError ? <p role="alert" className="error-message">Could not load applications: {pipelineError}</p> : null}
-              {applicationActionSuccess ? <p role="status" className="success-message">{applicationActionSuccess}</p> : null}
-              {pipelineLoading ? <p className="muted-message">Loading applications...</p> : null}
-              {!pipelineLoading && !pipelineError && pipeline.length === 0 ? <p className="muted-message">No applications found.</p> : null}
-              <ul className="application-list">
-                {pipeline.map(app => (
-                  <li key={app.id} className="application-card">
-                    <button type="button" onClick={() => { openApplication(app, 'pipeline'); setPage('application_view'); }} className="application-card-link">
-                      <strong>{app.borrower || 'Unnamed borrower'}</strong><span className="application-card-amount">{formatEuro(app.loanRequested)}</span>
-                    </button>
-                    <span className={`application-status ${getApplicationStatusClassName(app.status)}`}>
-                      {app.status || 'Applied'}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
-          {page === 'search' ? (
+          {isStaff && page === 'search' ? (
             <section>
               <h2 className="page-heading">Search applications</h2>
               <form onSubmit={handleSearch} style={panelStyle}>
@@ -470,36 +563,31 @@ export default function App() {
               {pipelineError ? <p role="alert" className="error-message">Could not load applications: {pipelineError}</p> : null}
               {pipelineLoading ? <p className="muted-message">Loading applications...</p> : null}
               {!pipelineLoading && submittedSearch && !selectedApplication ? (
-                <>
-                  <h2 className="section-heading">Results ({filteredApplications.length})</h2>
-                  {filteredApplications.length === 0 ? <p>No applications match these search criteria.</p> : null}
-                  <ul className="application-list">
-                    {filteredApplications.map(application => (
-                      <li key={application.id} className="application-card search-result-card">
-                        <button type="button" onClick={() => { openApplication(application, 'search'); setPage('application_view'); }} className="application-card-link">
-                          <strong>{application.borrower || 'Unnamed borrower'}</strong><span className="application-card-amount">{formatEuro(application.loanRequested)}</span>
-                        </button>
-                        <div className="application-card-meta">{application.applicantEmail || 'No email'} · {application.location || 'No location'} · {getApplicationDate(application.timestamp) || 'Date unavailable'}</div>
-                      </li>
-                    ))}
-                  </ul>
-                </>
+                <Applications title={`Results (${filteredApplications.length})`} records={filteredApplications}
+                  onOpen={item => openApplication(item, 'search')} />
               ) : null}
             </section>
           ) : null}
 
-          {page === 'application_view' && selectedApplication ? (
+          {isStaff && page === 'application_view' && !canOpenSelectedApplication ? (
+            <section>
+              <p role="status">{pipelineLoading ? 'Checking application access...' : 'Application unavailable.'}</p>
+              <button type="button" className="secondary-button" onClick={() => {
+                setSelectedApplication(null);
+                setPage(applicationReturnPage);
+              }}>Back to applications</button>
+            </section>
+          ) : null}
+
+          {isStaff && page === 'application_view' && canOpenSelectedApplication ? (
             <ApplicationView
               application={selectedApplication}
               user={user}
+              canEditContact={localRoles && role === 'broker'}
+              isUnderwriter={role === 'underwriter'}
               onBack={() => {
                 setSelectedApplication(null);
                 setPage(applicationReturnPage);
-              }}
-              onDeleted={() => {
-                setSelectedApplication(null);
-                setPage('pipeline');
-                setApplicationActionSuccess('Application deleted successfully.');
               }}
               onDecisionComplete={() => {
                 setSelectedApplication(null);
@@ -514,7 +602,7 @@ export default function App() {
               <div className="theme-panel">
                 <div>
                   <h3>Appearance</h3>
-                  <p>Choose light or dark mode. By default, the app follows your browser preference.</p>
+                  <p>Light or dark mode follows your browser until you change it.</p>
                 </div>
                 <button
                   type="button"
@@ -531,7 +619,7 @@ export default function App() {
               <div style={panelStyle} className="profile-card">
                 <h3>Account information</h3>
                 <p><strong>Email:</strong> {user.email || 'Unavailable'}</p>
-                <p><strong>Password:</strong> Managed securely by Firebase; your current password cannot be viewed.</p>
+                <p className="role-name"><strong>Account type:</strong> {role}</p>
               </div>
               <form onSubmit={handlePasswordChange} style={panelStyle} className="password-form">
                 <h3>Change password</h3>

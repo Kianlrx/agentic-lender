@@ -660,7 +660,7 @@ export default function MortgageApplication({ onCancel, onSubmit, submitting, er
     if (step === 0) {
       return (
         <>
-          <p className="mortgage-step-intro">Tell us what you are applying for. Your answers help us show the right questions as you go.</p>
+          <p className="mortgage-step-intro">Your answers determine which sections you’ll need to complete.</p>
           <div className="mortgage-form-grid">
             {renderField('Application type', ['applicationType'], { options: selectOptions.applicationType, required: true })}
             {renderField('Applicants', ['applicationKind'], { options: selectOptions.applicationKind, required: true })}
@@ -668,7 +668,7 @@ export default function MortgageApplication({ onCancel, onSubmit, submitting, er
           </div>
           <div className="mortgage-note">
             <strong>Not found a property yet?</strong>
-            <span>You can continue with an Agreement in Principle, using an estimated target price and deposit for the costs section. Add property details later.</span>
+            <span>You can continue with an Approval in Principle, using an estimated target price and deposit for the costs section. Add property details later.</span>
           </div>
         </>
       );
@@ -1074,7 +1074,7 @@ export default function MortgageApplication({ onCancel, onSubmit, submitting, er
         </fieldset>
         <div className="mortgage-declarations">
           <h3>Declarations and consent</h3>
-          <p>Consenting to AI-assisted analysis can significantly expedite your application approval.</p>
+          <p>AI-assisted analysis is optional. An underwriter makes the lending decision.</p>
           {renderCheck('I confirm the information provided is complete and accurate.', ['declarations', 'accurate'], true)}
           {renderCheck('I consent to the lender carrying out credit checks.', ['declarations', 'creditCheck'], true)}
           {renderCheck('I consent to the processing of my personal data to assess this application.', ['declarations', 'dataProcessing'], true)}
@@ -1131,7 +1131,7 @@ export default function MortgageApplication({ onCancel, onSubmit, submitting, er
         <div className="mortgage-progress-copy">
           <span>Step {currentStepPosition + 1} of {visibleStepIndices.length}</span>
           <strong>{steps[step].title}</strong>
-          <span>{Math.round(((currentStepPosition + 1) / visibleStepIndices.length) * 100)}% complete</span>
+
         </div>
         <div
           className="mortgage-progress-track"
@@ -1144,7 +1144,7 @@ export default function MortgageApplication({ onCancel, onSubmit, submitting, er
         >
           <div className="mortgage-progress-fill" style={{ width: `${((currentStepPosition + 1) / visibleStepIndices.length) * 100}%` }} />
         </div>
-        <ol className="mortgage-step-list">
+        <ol className="mortgage-step-list" style={{ '--steps': visibleStepIndices.length }}>
           {visibleStepIndices.map((stepIndex, position) => (
             <li key={steps[stepIndex].title} className={position === currentStepPosition ? 'is-current' : position < currentStepPosition ? 'is-complete' : ''}>
               <span className="mortgage-step-number">{position < currentStepPosition ? '✓' : position + 1}</span>
@@ -1155,9 +1155,7 @@ export default function MortgageApplication({ onCancel, onSubmit, submitting, er
       </div>
       <form ref={formRef} onSubmit={handleSubmit} className="mortgage-form" noValidate={false}>
         <div className="mortgage-section-heading">
-          <span>Section {currentStepPosition + 1}</span>
-          <h3>{steps[step].title}</h3>
-          <p>{steps[step].subtitle}</p>
+          <h3>{steps[step].subtitle}</h3>
         </div>
         <div className="mortgage-step-content" key={step}>
           {getStepContent()}
