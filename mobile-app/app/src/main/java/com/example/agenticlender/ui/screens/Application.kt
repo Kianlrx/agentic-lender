@@ -1907,6 +1907,7 @@ fun PropertyDetailsScreen(
     var applicationType by remember { mutableStateOf("Mortgage") }
     var purchasePrice by rememberSaveable { mutableStateOf("") }
     var propertyAddress by rememberSaveable { mutableStateOf("") }
+    var eircode by rememberSaveable { mutableStateOf("") }
     var propertyType by rememberSaveable { mutableStateOf("") }
     var occupancyType by rememberSaveable { mutableStateOf("") }
     var existingMortgageLender by rememberSaveable { mutableStateOf("") }
@@ -1942,6 +1943,7 @@ fun PropertyDetailsScreen(
             if (appData.applicationType.isNotBlank()) applicationType = appData.applicationType
             if (appData.purchasePrice.isNotBlank()) purchasePrice = appData.purchasePrice
             if (appData.propertyAddress.isNotBlank()) propertyAddress = appData.propertyAddress
+            if (appData.eircode.isNotBlank()) eircode = appData.eircode
             if (appData.propertyType.isNotBlank()) propertyType = appData.propertyType
             if (appData.occupancyType.isNotBlank()) occupancyType = appData.occupancyType
             if (appData.existingMortgageLender.isNotBlank()) existingMortgageLender = appData.existingMortgageLender
@@ -1956,6 +1958,7 @@ fun PropertyDetailsScreen(
             "purchasePrice" to purchasePrice.trim(),
             "estimatedHomeValue" to purchasePrice.trim(),
             "propertyAddress" to propertyAddress.trim(),
+            "eircode" to eircode.trim().uppercase(),
             "propertyType" to propertyType.trim(),
             "occupancyType" to occupancyType.trim(),
             "existingMortgageLender" to existingMortgageLender.trim(),
@@ -2024,6 +2027,17 @@ fun PropertyDetailsScreen(
             value = propertyAddress,
             onValueChange = { propertyAddress = it },
             label = { Text("Property Address") },
+            singleLine = true,
+            enabled = !isReadOnly,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        InputGuidanceLabel("Enter the unique 7-character Property Eircode (e.g. D02 X285) for the property.")
+        OutlinedTextField(
+            value = eircode,
+            onValueChange = { eircode = it },
+            label = { Text("Property Eircode") },
+            placeholder = { Text("e.g. D02 X285") },
             singleLine = true,
             enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
@@ -2949,7 +2963,8 @@ fun ReviewApplicationScreen(
     val depositSummary = if (appData.depositAmount.isNotBlank()) "Deposit: €${appData.depositAmount} (${appData.depositSource.ifBlank { "Savings" }}) • Bank: ${appData.primaryBank}" else "Pending Input"
     val loanSummary = if (appData.loanAmount.isNotBlank() || appData.requestedCreditLimit.isNotBlank()) "Amount: €${appData.loanAmount.ifBlank { appData.requestedCreditLimit }} • Term: ${appData.loanTermYears.ifBlank { appData.drawPeriodYears }.ifBlank { "30" }} yrs • Rate: ${appData.rateType.ifBlank { "Fixed" }}" else "Pending Input"
     val berSummary = if (appData.berRating.isNotBlank()) " • BER: ${appData.berRating} ${if (listOf("A1", "A2", "A3", "B1", "B2", "B3").contains(appData.berRating.uppercase())) "(🌱 Green Discount)" else ""}" else ""
-    val propertySummary = if (appData.purchasePrice.isNotBlank() || appData.propertyAddress.isNotBlank()) "Valuation: €${appData.purchasePrice.ifBlank { "0" }} • Address: ${appData.propertyAddress}$berSummary" else "Pending Input"
+    val eircodeSummary = if (appData.eircode.isNotBlank()) " (${appData.eircode})" else ""
+    val propertySummary = if (appData.purchasePrice.isNotBlank() || appData.propertyAddress.isNotBlank()) "Valuation: €${appData.purchasePrice.ifBlank { "0" }} • Address: ${appData.propertyAddress}$eircodeSummary$berSummary" else "Pending Input"
     val docSummary = "${listOf(appData.isPassportUploaded, appData.isPayslipUploaded, appData.isBankStatementUploaded, appData.isAddressProofUploaded).count { it }} Documents Verified"
 
     Column(

@@ -77,6 +77,7 @@ class ApplicationRepository(
             purchasePrice = snapshot.getString("purchasePrice") ?: "",
             estimatedHomeValue = snapshot.getString("estimatedHomeValue") ?: "",
             propertyAddress = snapshot.getString("propertyAddress") ?: "",
+            eircode = snapshot.getString("eircode") ?: snapshot.getString("propertyEircode") ?: "",
             propertyType = snapshot.getString("propertyType") ?: "",
             occupancyType = snapshot.getString("occupancyType") ?: "",
             existingMortgageLender = snapshot.getString("existingMortgageLender") ?: "",

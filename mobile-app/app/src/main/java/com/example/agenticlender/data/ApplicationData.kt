@@ -60,6 +60,7 @@ data class ApplicationData(
     val purchasePrice: String = "",
     val estimatedHomeValue: String = "",
     val propertyAddress: String = "",
+    val eircode: String = "",
     val propertyType: String = "",
     val occupancyType: String = "",
     val existingMortgageLender: String = "",
