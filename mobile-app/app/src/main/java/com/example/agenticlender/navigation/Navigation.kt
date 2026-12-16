@@ -8,14 +8,18 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.ui.graphics.vector.ImageVector
 
-//class holding all navigation routes in the app
+// Sealed class containing all screen destinations in our app.
+// Each screen has a unique route string so navigation knows where to go.
 sealed class Screen(val route: String) {
+    // Auth screens
     object LandingScreen : Screen("Landing")
     object RegisterScreen : Screen("Register")
     object LoginScreen : Screen("Login")
     object VerifyEmailScreen : Screen("VerifyEmail")
     object ResetPasswordScreen : Screen("ResetPassword")
     object SelectApplicationTypeScreen : Screen("SelectApplicationType")
+
+    // app screens
     object UserDashboard : Screen("UserDashboard")
     object ApplicationScreen : Screen("Application")
     object DocumentsScreen : Screen("Documents")
@@ -26,9 +30,10 @@ sealed class Screen(val route: String) {
     object HelpScreen : Screen("Help")
     object PaymentScreen : Screen("Payment")
     object ApplicationTrackerScreen : Screen("ApplicationTracker")
+
+    // The 10 steps of the mortgage application
     object PersonalDetailsScreen : Screen("PersonalDetails")
     object EmploymentAndIncomeScreen : Screen("EmploymentAndIncome")
-    object DebtsAndAssetsScreen : Screen("DebtsAndAssets")
     object DebtsAndCommitmentsScreen : Screen("DebtsAndCommitments")
     object DepositAndAssetsScreen : Screen("DepositAndAssets")
     object LoanRequestScreen : Screen("LoanRequest")
@@ -38,14 +43,14 @@ sealed class Screen(val route: String) {
     object ReviewApplicationScreen : Screen("ReviewApplication")
 }
 
-// Data for bottom navigation bar items
+// Data class representing an item in the bottom navigation bar (title, icon, and route)
 data class NavItem(
     val label: String,
     val iconId: ImageVector,
     val route: String
 )
 
-// Main bottom navigation bar items list
+// List of main tabs displayed in the bottom navigation bar
 val navItems = listOf(
     NavItem(label = "Dashboard", iconId = Icons.Default.Home, route = Screen.UserDashboard.route),
     NavItem(label = "Application", iconId = Icons.Default.Description, route = Screen.ApplicationScreen.route),
@@ -53,3 +58,5 @@ val navItems = listOf(
     NavItem(label = "Message", iconId = Icons.Default.Email, route = Screen.MessageScreen.route),
     NavItem(label = "More", iconId = Icons.Default.MoreHoriz, route = Screen.MoreScreen.route)
 )
+
+

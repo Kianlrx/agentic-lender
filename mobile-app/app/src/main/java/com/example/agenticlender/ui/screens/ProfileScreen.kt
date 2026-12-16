@@ -65,7 +65,7 @@ fun ProfileScreen(
 
     // Fetch user profile from Firestore
     LaunchedEffect(currentUser?.uid) {
-        val uid = currentUser?.uid ?: auth.currentUser?.uid ?: "test_user_id"
+        val uid = currentUser?.uid ?: auth.currentUser?.uid ?: ""
         db.collection("users").document(uid).get()
             .addOnSuccessListener { document ->
                 if (document.exists()) {
@@ -301,7 +301,7 @@ fun ProfileScreen(
                     }
 
                     validationError = null
-                    val uid = currentUser?.uid ?: auth.currentUser?.uid ?: "test_user_id"
+                    val uid = currentUser?.uid ?: auth.currentUser?.uid ?: ""
                     val combinedFullName = "$firstName $lastName".trim()
                     val profileData = hashMapOf(
                         "firstName" to firstName.trim(),

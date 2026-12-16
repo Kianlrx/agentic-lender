@@ -1,7 +1,9 @@
 package com.example.agenticlender.data
 
+// Holds all the data for a mortgage or loan application in the app.
+// It stores inputs from all 8 form steps, document upload statuses, payment records, and timestamps.
 data class ApplicationData(
-    // Personal Details
+    // Step 1: Personal Details (Primary & Co-Applicant)
     val firstName: String = "",
     val lastName: String = "",
     val dob: String = "",
@@ -22,7 +24,7 @@ data class ApplicationData(
     val coDob: String = "",
     val coRelationship: String = "",
 
-    // Employment & Income
+    // Step 2: Employment & Income
     val employerName: String = "",
     val jobTitle: String = "",
     val employmentType: String = "",
@@ -31,19 +33,19 @@ data class ApplicationData(
     val additionalIncome: String = "",
     val netMonthlyIncome: String = "",
 
-    // Debts & Commitments
+    // Step 3: Debts & Monthly Commitments
     val creditCardLimit: String = "",
     val existingLoanRepayment: String = "",
     val rentOrMortgage: String = "",
     val otherMonthlyCommitments: String = "",
 
-    // Deposit & Assets
+    // Step 4: Savings, Deposit & Assets
     val depositAmount: String = "",
     val depositSource: String = "",
     val assetsValue: String = "",
     val primaryBank: String = "",
 
-    // Loan Request
+    // Step 5: Loan Request Details
     val applicationType: String = "Mortgage",
     val loanAmount: String = "",
     val loanPurpose: String = "",
@@ -54,7 +56,7 @@ data class ApplicationData(
     val requestedCreditLimit: String = "",
     val drawPeriodYears: String = "",
 
-    // Property Details
+    // Step 6: Property Details
     val purchasePrice: String = "",
     val estimatedHomeValue: String = "",
     val propertyAddress: String = "",
@@ -63,13 +65,13 @@ data class ApplicationData(
     val existingMortgageLender: String = "",
     val berRating: String = "",
 
-    // Documents
+    // Step 7: Document Upload Status (ID, Payslip, Bank Statement, Address Proof)
     val isPassportUploaded: Boolean = false,
     val isPayslipUploaded: Boolean = false,
     val isBankStatementUploaded: Boolean = false,
     val isAddressProofUploaded: Boolean = false,
 
-    // Consent & Declarations
+    // Step 8: Consents, Declarations & Submission Status
     val consentDataProcessing: Boolean = false,
     val consentCreditCheck: Boolean = false,
     val consentValuation: Boolean = false,
@@ -79,8 +81,18 @@ data class ApplicationData(
     val isApplicationSubmitted: Boolean = false,
     val status: String = "Draft",
 
-    // Timestamps
+    // Fast-Track Payment Details (Stripe fees & transaction receipts)
+    val fastTrackAppraisalPaid: Boolean = false,
+    val fastTrackVerificationPaid: Boolean = false,
+    val fastTrackFeeAmount: Double = 0.0,
+    val fastTrackGateway: String = "",
+    val fastTrackTransactionId: String = "",
+    val fastTrackPaidAt: String = "",
+
+    // Timestamps from Firestore database
     val createdAt: com.google.firebase.Timestamp? = null,
     val updatedAt: com.google.firebase.Timestamp? = null,
     val submittedAt: com.google.firebase.Timestamp? = null
 )
+
+

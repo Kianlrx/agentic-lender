@@ -28,23 +28,29 @@ import com.example.agenticlender.navigation.navItems
 import com.example.agenticlender.ui.screens.*
 import com.example.agenticlender.ui.theme.AgenticLenderTheme
 import com.example.agenticlender.ui.viewmodel.ApplicationViewModel
+import com.stripe.android.PaymentConfiguration
 
+// Main entry point for the app. Sets up edge-to-edge UI, initializes Stripe,
+// makes sure the user is signed into Firebase, and sets up our Compose theme.
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Make the content draw edge-to-edge under status and navigation bars
         enableEdgeToEdge()
 
+        // Setup Stripe test environment for fast-track payments
+        PaymentConfiguration.init(
+            applicationContext,
+            "pk_test_51Mz0000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+        )
+
+        // Make sure we have a logged-in Firebase user (signs in anonymously if not logged in yet)
         val auth = com.google.firebase.auth.FirebaseAuth.getInstance()
         if (auth.currentUser == null) {
             auth.signInAnonymously()
-                .addOnFailureListener {
-                    auth.signInWithEmailAndPassword("test.borrower@agenticlender.com", "password123")
-                        .addOnFailureListener {
-                            auth.createUserWithEmailAndPassword("test.borrower@agenticlender.com", "password123")
-                        }
-                }
         }
 
+        // Set up Jetpack Compose view tree with dark/light mode support
         setContent {
             AgenticLenderTheme(darkTheme = com.example.agenticlender.ui.theme.ThemeState.isDarkTheme.value) {
                 MainFunction()
@@ -53,6 +59,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+// Main composable function that sets up our bottom navigation bar and links all screens together.
 @Composable
 fun MainFunction(modifier: Modifier = Modifier) {
     val navController = rememberNavController()
@@ -60,6 +67,7 @@ fun MainFunction(modifier: Modifier = Modifier) {
     val currentRoute = navBackStackEntry?.destination?.route
     val applicationViewModel: ApplicationViewModel = viewModel()
 
+    // Screens where we want to hide the bottom nav bar (login, register, onboarding)
     val authRoutes = listOf(
         Screen.LandingScreen.route,
         Screen.RegisterScreen.route,
@@ -68,12 +76,13 @@ fun MainFunction(modifier: Modifier = Modifier) {
         Screen.ResetPasswordScreen.route,
         Screen.SelectApplicationTypeScreen.route
     )
-    val showBottomBar = currentRoute != null && currentRoute !in authRoutes
+    val showBottomBar = currentRoute != null && (currentRoute !in authRoutes)
 
     fun isTabSelected(currentRoute: String?, tabRoute: String): Boolean {
         if (currentRoute == null) return false
         return when (tabRoute) {
             Screen.UserDashboard.route -> currentRoute == Screen.UserDashboard.route
+            // All 10 application steps light up the "Application" tab
             Screen.ApplicationScreen.route -> currentRoute in listOf(
                 Screen.ApplicationScreen.route,
                 Screen.PersonalDetailsScreen.route,
@@ -88,6 +97,7 @@ fun MainFunction(modifier: Modifier = Modifier) {
             )
             Screen.DocumentsScreen.route -> currentRoute == Screen.DocumentsScreen.route
             Screen.MessageScreen.route -> currentRoute == Screen.MessageScreen.route
+            // Profile, Settings, Help, Payments, and Tracker light up the "More" tab
             Screen.MoreScreen.route -> currentRoute in listOf(
                 Screen.MoreScreen.route,
                 Screen.ProfileScreen.route,
@@ -100,6 +110,7 @@ fun MainFunction(modifier: Modifier = Modifier) {
         }
     }
 
+    // Main app container with bottom navigation bar and page content
     Scaffold(
         modifier = modifier.fillMaxSize(),
         bottomBar = {
@@ -148,11 +159,13 @@ fun MainFunction(modifier: Modifier = Modifier) {
             }
         }
     ) { innerPadding ->
+        // Navigation Map: connects each route string to its screen composable
         NavHost(
             navController = navController,
             startDestination = Screen.LandingScreen.route,
             modifier = Modifier.padding(innerPadding)
         ) {
+            // Auth & Onboarding Flow
             composable(Screen.LandingScreen.route) {
                 LandingScreen(
                     onNavigateToRegister = { navController.navigate(Screen.RegisterScreen.route) },
@@ -219,6 +232,8 @@ fun MainFunction(modifier: Modifier = Modifier) {
                     }
                 )
             }
+
+            // Dashboard & Tracker
             composable(Screen.UserDashboard.route) {
                 UserDashboard(
                     onNavigateToApplication = { navController.navigate(Screen.ApplicationScreen.route) },
@@ -267,6 +282,8 @@ fun MainFunction(modifier: Modifier = Modifier) {
                     onEditDocuments = { navController.navigate(Screen.DocumentUploadScreen.route) }
                 )
             }
+
+            // Documents & Messaging
             composable(Screen.DocumentsScreen.route) {
                 DocumentsScreen(
                     onNavigateBack = {
@@ -277,6 +294,8 @@ fun MainFunction(modifier: Modifier = Modifier) {
                 )
             }
             composable(Screen.MessageScreen.route) { MessageScreen() }
+
+            // Profile, Settings, Help & Payments
             composable(Screen.MoreScreen.route) {
                 MoreScreen(
                     onNavigateToProfile = { navController.navigate(Screen.ProfileScreen.route) },
@@ -304,8 +323,14 @@ fun MainFunction(modifier: Modifier = Modifier) {
                 )
             }
             composable(Screen.HelpScreen.route) { HelpScreen(onNavigateBack = { navController.popBackStack() }) }
-            composable(Screen.PaymentScreen.route) { PaymentScreen(onNavigateBack = { navController.popBackStack() }) }
+            composable(Screen.PaymentScreen.route) {
+                PaymentScreen(
+                    viewModel = applicationViewModel,
+                    onNavigateBack = { navController.popBackStack() }
+                )
+            }
 
+            // Mortgage Application Steps Flow
             composable(Screen.PersonalDetailsScreen.route) {
                 PersonalDetailsScreen(
                     viewModel = applicationViewModel,

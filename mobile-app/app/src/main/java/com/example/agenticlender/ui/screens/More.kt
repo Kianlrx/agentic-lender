@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
@@ -39,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -74,23 +74,25 @@ fun MoreScreen(
     var applicationType by remember { mutableStateOf("") }
     var showLogoutDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(currentUser?.uid) {
-        currentUser?.uid?.let { uid ->
-            db.collection("users").document(uid).addSnapshotListener { doc, _ ->
-                if (doc != null && doc.exists()) {
-                    val full = doc.getString("fullName")
-                    val first = doc.getString("firstName")
-                    val last = doc.getString("lastName") ?: ""
-                    applicationType = doc.getString("applicationType") ?: ""
+    DisposableEffect(currentUser?.uid) {
+        val uid = currentUser?.uid ?: return@DisposableEffect onDispose { }
+        val listener = db.collection("users").document(uid).addSnapshotListener { doc, _ ->
+            if (doc != null && doc.exists()) {
+                val full = doc.getString("fullName")
+                val first = doc.getString("firstName")
+                val last = doc.getString("lastName") ?: ""
+                applicationType = doc.getString("applicationType") ?: ""
 
-                    fetchedName = when {
-                        !full.isNullOrBlank() -> full
-                        !first.isNullOrBlank() -> "$first $last".trim()
-                        else -> currentUser.email?.substringBefore("@") ?: "User Account"
-                    }
-                    fetchedEmail = doc.getString("email") ?: (currentUser.email ?: "")
+                fetchedName = when {
+                    !full.isNullOrBlank() -> full
+                    !first.isNullOrBlank() -> "$first $last".trim()
+                    else -> currentUser.email?.substringBefore("@") ?: "User Account"
                 }
+                fetchedEmail = doc.getString("email") ?: (currentUser.email ?: "")
             }
+        }
+        onDispose {
+            listener.remove()
         }
     }
 

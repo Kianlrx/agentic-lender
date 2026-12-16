@@ -115,7 +115,7 @@ fun HelpScreen(
                     color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
                 Text(
-                    text = "Home Loan Specialist • License #12345",
+                    text = "Certified Home Loan Specialist",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                 )
@@ -197,7 +197,7 @@ fun HelpScreen(
                     Column {
                         Text(text = "Customer Support Tickets", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            text = "1234-AGENTIC (Mon-Fri 8am-8pm)",
+                            text = "support@agenticlender.com (Mon-Fri 8am-8pm)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

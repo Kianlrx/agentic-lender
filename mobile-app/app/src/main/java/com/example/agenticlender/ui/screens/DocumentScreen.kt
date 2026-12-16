@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -181,17 +180,11 @@ fun DocumentsScreen(
                 }
             } catch (_: Exception) { }
 
-            // File format check (PDF, PNG, JPG, JPEG)
-            val isImage = mimeType.contains("image", ignoreCase = true) ||
-                    fileName.endsWith(".png", ignoreCase = true) ||
-                    fileName.endsWith(".jpg", ignoreCase = true) ||
-                    fileName.endsWith(".jpeg", ignoreCase = true)
-
             if (fileSizeMb > 10.0) {
                 uploadErrorMessage = String.format(Locale.getDefault(), "File size exceeds 10 MB limit! (Selected: %.1f MB)", fileSizeMb)
             } else {
                 // Upload directly to Firebase Storage
-                val uid = currentUser?.uid ?: "anonymous"
+                val uid = currentUser?.uid ?: ""
                 val docId = targetDoc.id
                 val storageRef = com.google.firebase.storage.FirebaseStorage.getInstance().reference
                     .child("documents")
@@ -225,6 +218,29 @@ fun DocumentsScreen(
                                 .set(docData, SetOptions.merge())
                             db.collection("applications").document(uid).collection("documents").document(docId)
                                 .set(docData, SetOptions.merge())
+
+                            // Update corresponding boolean flags on main application document for progress tracking
+                            val flagMap = when (docId) {
+                                "id_proof", "passport" -> hashMapOf<String, Any?>("isPassportUploaded" to true)
+                                "payslips" -> hashMapOf<String, Any?>("isPayslipUploaded" to true)
+                                "bank_statements" -> hashMapOf<String, Any?>("isBankStatementUploaded" to true)
+                                "address_proof", "utility_bill" -> hashMapOf<String, Any?>("isAddressProofUploaded" to true)
+                                else -> hashMapOf()
+                            }
+                            if (flagMap.isNotEmpty()) {
+                                db.collection("applications").document(uid).set(flagMap, SetOptions.merge())
+                            }
+
+                            db.collection("users").document(uid).get().addOnSuccessListener { uSnap ->
+                                val activeAppId = uSnap?.getString("activeApplicationId")
+                                if (!activeAppId.isNullOrBlank() && (activeAppId != uid)) {
+                                    db.collection("applications").document(activeAppId).collection("documents").document(docId)
+                                        .set(docData, SetOptions.merge())
+                                    if (flagMap.isNotEmpty()) {
+                                        db.collection("applications").document(activeAppId).set(flagMap, SetOptions.merge())
+                                    }
+                                }
+                            }
 
                             // Update list on screen
                             documents = documents.map { d ->

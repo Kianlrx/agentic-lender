@@ -2,6 +2,7 @@ package com.example.agenticlender.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,11 +23,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.HomeWork
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -45,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.example.agenticlender.ui.theme.RoyalBlueGradient
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import java.util.Locale
 
@@ -125,11 +126,12 @@ fun UserDashboard(
     var unreadMessageCount by remember { mutableStateOf(0) }
 
     // Fetch user profile and application data from Firestore
-    LaunchedEffect(currentUser?.uid) {
-        val uid = currentUser?.uid ?: return@LaunchedEffect
+    DisposableEffect(currentUser?.uid) {
+        val uid = currentUser?.uid ?: return@DisposableEffect onDispose { }
+        var chatListenerRegistration: ListenerRegistration? = null
 
         // Fetch user profile info with real-time listener
-        db.collection("users").document(uid).addSnapshotListener { document, _ ->
+        val userListenerRegistration = db.collection("users").document(uid).addSnapshotListener { document, _ ->
             if (document != null && document.exists()) {
                 val first = document.getString("firstName")
                 val full = document.getString("fullName")
@@ -160,7 +162,7 @@ fun UserDashboard(
         }
 
         // Fetch application data and calculate real metrics with real-time listener
-        db.collection("applications").document(uid).addSnapshotListener { appDoc, _ ->
+        val appListenerRegistration = db.collection("applications").document(uid).addSnapshotListener { appDoc, _ ->
             if (appDoc != null && appDoc.exists()) {
                 hasActiveApplication = true
 
@@ -255,7 +257,6 @@ fun UserDashboard(
                 val submitted = appDoc.getBoolean("isApplicationSubmitted") == true
                 isSubmitted = submitted || applicationStatus != AppWorkflowStatus.DRAFT
                 if (submitted) {
-                    completedSteps = 8
                     progressVal = 1.0f
                     if (applicationStatus == AppWorkflowStatus.DRAFT) {
                         applicationStatus = AppWorkflowStatus.APPLIED
@@ -264,54 +265,61 @@ fun UserDashboard(
                     progressVal = completedSteps.toFloat() / 8.0f
                 }
 
-                    // Check for missing or rejected documents to highlight on dashboard
-                    db.collection("users")
-                        .document(uid)
-                        .collection("documents")
-                        .get()
-                        .addOnSuccessListener { snapshot ->
-                            if (snapshot != null && !snapshot.isEmpty) {
-                                val missingOrRejected = snapshot.documents.filter {
-                                    val status = it.getString("status") ?: ""
-                                    status == "MISSING" ||
-                                            status == "REJECTED" ||
-                                            status == "ADDITIONAL_EVIDENCE_REQUIRED"
-                                }
+                // Check for missing or rejected documents to highlight on dashboard
+                db.collection("users")
+                    .document(uid)
+                    .collection("documents")
+                    .get()
+                    .addOnSuccessListener { snapshot ->
+                        if (snapshot != null && !snapshot.isEmpty) {
+                            val missingOrRejected = snapshot.documents.filter {
+                                val status = it.getString("status") ?: ""
+                                status == "MISSING" ||
+                                        status == "REJECTED" ||
+                                        status == "ADDITIONAL_EVIDENCE_REQUIRED"
+                            }
 
-                                if (missingOrRejected.isNotEmpty()) {
-                                    conditionalNotes = missingOrRejected.joinToString("\n") { document ->
-                                        val title = document.getString("title") ?: document.id
-                                        val reason = document.getString("rejectionReason")
+                            if (missingOrRejected.isNotEmpty()) {
+                                conditionalNotes = missingOrRejected.joinToString("\n") { document ->
+                                    val title = document.getString("title") ?: document.id
+                                    val reason = document.getString("rejectionReason")
 
-                                        if (!reason.isNullOrBlank()) {
-                                            "• $title: Rejected ($reason)"
-                                        } else {
-                                            "• $title (Action Required)"
-                                        }
+                                    if (!reason.isNullOrBlank()) {
+                                        "• $title: Rejected ($reason)"
+                                    } else {
+                                        "• $title (Action Required)"
                                     }
                                 }
                             }
                         }
+                    }
 
-                    // Fetch latest message snippet from broker
-                    db.collection("chats")
-                        .document(uid)
-                        .collection("messages")
-                        .orderBy("timestamp", Query.Direction.DESCENDING)
-                        .limit(1)
-                        .addSnapshotListener { snapshot, _ ->
-                            if (snapshot != null && !snapshot.isEmpty) {
-                                val latestDoc = snapshot.documents[0]
-                                val text = latestDoc.getString("text") ?: ""
+                // Fetch latest message snippet from broker
+                chatListenerRegistration?.remove()
+                chatListenerRegistration = db.collection("chats")
+                    .document(uid)
+                    .collection("messages")
+                    .orderBy("timestamp", Query.Direction.DESCENDING)
+                    .limit(1)
+                    .addSnapshotListener { snapshot, _ ->
+                        if (snapshot != null && !snapshot.isEmpty) {
+                            val latestDoc = snapshot.documents[0]
+                            val text = latestDoc.getString("text") ?: ""
 
-                                if (text.isNotBlank()) {
-                                    latestMessageText = text
-                                    unreadMessageCount = snapshot.size()
-                                }
+                            if (text.isNotBlank()) {
+                                latestMessageText = text
+                                unreadMessageCount = snapshot.size()
                             }
                         }
-                }
+                    }
             }
+        }
+
+        onDispose {
+            userListenerRegistration.remove()
+            appListenerRegistration.remove()
+            chatListenerRegistration?.remove()
+        }
     }
 
     val displayName = fetchedName.ifBlank { "User" }
@@ -326,7 +334,10 @@ fun UserDashboard(
     ) {
         // Top greeting header with user avatar and application status badge
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onNavigateToProfile),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -483,7 +494,7 @@ fun UserDashboard(
                             )
                         ) {
                             Text(
-                                text = if (isSubmitted) "View Review Status" else "Open Application Hub",
+                                text = if (isSubmitted) "View Review Status" else "Application Hub",
                                 fontWeight = FontWeight.Bold
                             )
                         }
