@@ -1703,9 +1703,11 @@ fun PropertyDetailsScreen(
     var propertyType by rememberSaveable { mutableStateOf("") }
     var occupancyType by rememberSaveable { mutableStateOf("") }
     var existingMortgageLender by rememberSaveable { mutableStateOf("") }
+    var berRating by rememberSaveable { mutableStateOf("") }
 
     var isTypeExpanded by remember { mutableStateOf(false) }
     var isOccupancyExpanded by remember { mutableStateOf(false) }
+    var isBerExpanded by remember { mutableStateOf(false) }
 
     val propertyTypes = listOf(
         "Detached House",
@@ -1722,6 +1724,10 @@ fun PropertyDetailsScreen(
         "Investment / Buy-to-Let"
     )
 
+    val berOptions = listOf(
+        "A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3", "D1", "D2", "E1", "E2", "F", "G", "Exempt / Pending"
+    )
+
     var hasInitialized by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(appData) {
@@ -1732,6 +1738,7 @@ fun PropertyDetailsScreen(
             if (appData.propertyType.isNotBlank()) propertyType = appData.propertyType
             if (appData.occupancyType.isNotBlank()) occupancyType = appData.occupancyType
             if (appData.existingMortgageLender.isNotBlank()) existingMortgageLender = appData.existingMortgageLender
+            if (appData.berRating.isNotBlank()) berRating = appData.berRating
             hasInitialized = true
         }
     }
@@ -1744,7 +1751,9 @@ fun PropertyDetailsScreen(
             "propertyAddress" to propertyAddress.trim(),
             "propertyType" to propertyType.trim(),
             "occupancyType" to occupancyType.trim(),
-            "existingMortgageLender" to existingMortgageLender.trim()
+            "existingMortgageLender" to existingMortgageLender.trim(),
+            "berRating" to berRating.trim(),
+            "ber" to berRating.trim()
         )
         viewModel.saveDraftData(data) {
             if (navigateAfter) onNavigateNext()
@@ -1862,6 +1871,77 @@ fun PropertyDetailsScreen(
                             }
                         )
                     }
+                }
+            }
+        }
+
+        InputGuidanceLabel("Building Energy Rating (BER): Homes rated A1 to B3 qualify for our 0.25% Green Mortgage APR discount! 🌱")
+        ExposedDropdownMenuBox(
+            expanded = isBerExpanded,
+            onExpandedChange = { isBerExpanded = !isBerExpanded },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = berRating,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("BER Rating (Building Energy Rating)") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isBerExpanded) },
+                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                modifier = Modifier
+                    .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth()
+            )
+
+            ExposedDropdownMenu(
+                expanded = isBerExpanded,
+                onDismissRequest = { isBerExpanded = false }
+            ) {
+                berOptions.forEach { ber ->
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = ber, fontWeight = FontWeight.Bold)
+                                if (listOf("A1", "A2", "A3", "B1", "B2", "B3").contains(ber)) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("🌱 0.25% Green Discount", style = MaterialTheme.typography.labelSmall, color = Color(0xFF2E7D32))
+                                }
+                            }
+                        },
+                        onClick = {
+                            berRating = ber
+                            isBerExpanded = false
+                            saveDraft()
+                        }
+                    )
+                }
+            }
+        }
+
+        if (listOf("A1", "A2", "A3", "B1", "B2", "B3").contains(berRating.uppercase())) {
+            Surface(
+                color = Color(0xFFE8F5E9),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Color(0xFFA5D6A7)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Green Mortgage Eligible",
+                        tint = Color(0xFF2E7D32),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "🌱 Green Mortgage Qualified! Your BER $berRating rating unlocks a 0.25% APR rate discount.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF1B5E20),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -2582,7 +2662,8 @@ fun ReviewApplicationScreen(
     val debtsSummary = if (appData.rentOrMortgage.isNotBlank() || appData.creditCardLimit.isNotBlank()) "Rent/Mortgage: €${appData.rentOrMortgage.ifBlank { "0" }} / mo • Loans: €${appData.existingLoanRepayment.ifBlank { "0" }} / mo" else "Pending Input"
     val depositSummary = if (appData.depositAmount.isNotBlank()) "Deposit: €${appData.depositAmount} (${appData.depositSource.ifBlank { "Savings" }}) • Bank: ${appData.primaryBank}" else "Pending Input"
     val loanSummary = if (appData.loanAmount.isNotBlank() || appData.requestedCreditLimit.isNotBlank()) "Amount: €${appData.loanAmount.ifBlank { appData.requestedCreditLimit }} • Term: ${appData.loanTermYears.ifBlank { appData.drawPeriodYears }.ifBlank { "30" }} yrs • Rate: ${appData.rateType.ifBlank { "Fixed" }}" else "Pending Input"
-    val propertySummary = if (appData.purchasePrice.isNotBlank() || appData.propertyAddress.isNotBlank()) "Valuation: €${appData.purchasePrice.ifBlank { "0" }} • Address: ${appData.propertyAddress}" else "Pending Input"
+    val berSummary = if (appData.berRating.isNotBlank()) " • BER: ${appData.berRating} ${if (listOf("A1", "A2", "A3", "B1", "B2", "B3").contains(appData.berRating.uppercase())) "(🌱 Green Discount)" else ""}" else ""
+    val propertySummary = if (appData.purchasePrice.isNotBlank() || appData.propertyAddress.isNotBlank()) "Valuation: €${appData.purchasePrice.ifBlank { "0" }} • Address: ${appData.propertyAddress}$berSummary" else "Pending Input"
     val docSummary = "${listOf(appData.isPassportUploaded, appData.isPayslipUploaded, appData.isBankStatementUploaded, appData.isAddressProofUploaded).count { it }} Documents Verified"
 
     Column(

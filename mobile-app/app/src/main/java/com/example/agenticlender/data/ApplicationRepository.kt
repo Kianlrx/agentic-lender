@@ -75,6 +75,7 @@ class ApplicationRepository(
                         propertyType = snapshot.getString("propertyType") ?: "",
                         occupancyType = snapshot.getString("occupancyType") ?: "",
                         existingMortgageLender = snapshot.getString("existingMortgageLender") ?: "",
+                        berRating = snapshot.getString("berRating") ?: snapshot.getString("ber") ?: "",
 
                         isPassportUploaded = snapshot.getBoolean("isPassportUploaded") ?: false,
                         isPayslipUploaded = snapshot.getBoolean("isPayslipUploaded") ?: false,

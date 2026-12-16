@@ -61,6 +61,7 @@ data class ApplicationData(
     val propertyType: String = "",
     val occupancyType: String = "",
     val existingMortgageLender: String = "",
+    val berRating: String = "",
 
     // Documents
     val isPassportUploaded: Boolean = false,
