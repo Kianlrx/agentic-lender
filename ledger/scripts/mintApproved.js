@@ -4,6 +4,7 @@ const path = require("path");
 const os = require("os");
 const hre = require("hardhat");
 const { toPropertyHash } = require("./propertyHash");
+const { toWholeNumber, readLoanAmount } = require("./readNumber");
 
 // the key file lives outside the repo, FIREBASE_KEY_PATH can override the default spot
 const KEY_PATH = process.env.FIREBASE_KEY_PATH || path.join(os.homedir(), "dev", "keys", "benchodlender-service-account.json");
@@ -34,9 +35,19 @@ function isReadyToMint(application) {
   return application.ledger === undefined && application.ledgerError === undefined;
 }
 
+// readFormData returns the form fields, from the web form, the new mobile layout or the old mobile layout.
+function readFormData(application) {
+  return application.applicationData || application.mobileData || application;
+}
+
+// readLoanTermYears returns the term in whole years, mortgages and home equity loans use the same field.
+function readLoanTermYears(application) {
+  return toWholeNumber(readFormData(application).loanTermYears);
+}
+
 // readPropertyText returns the Eircode or property address, from the web form or the mobile app layout.
 function readPropertyText(application) {
-  const formData = application.applicationData || application;
+  const formData = readFormData(application);
   return formData.eircode || formData.propertyAddress;
 }
 
@@ -55,20 +66,23 @@ function findProblem(application) {
   if (!toPropertyHash(readPropertyText(application))) {
     return "No property id on this application";
   }
+  if (readLoanAmount(readFormData(application)) === 0 || readLoanTermYears(application) === 0) {
+    return "Loan amount or term is missing";
+  }
   return null;
 }
 
 // toMintArguments turns a firestore application into the 10 mintLoan inputs, in contract order.
 function toMintArguments(applicationId, application) {
-  const formData = application.applicationData || application; //web form nests fields, mobile app keeps them at the top
+  const formData = readFormData(application);
   return [
     applicationId,
     application.createdBy || application.borrowerUid,
     application.underwriterDecision.decidedBy,
     BANK_NAME,
     toPropertyHash(readPropertyText(application)), //hash of the cleaned Eircode, no address goes on the chain
-    Math.round(Number(formData.loanAmount)), //whole euro
-    Number(formData.loanTermYears) * 12, //years to months
+    readLoanAmount(formData), //whole euro
+    readLoanTermYears(application) * 12, //years to months
     application.aiAssessment.aprBasisPoints,
     formData.ber || "",
     "0x" + application.aiAssessment.assessment_hash, //sha-256 from the AI engine
