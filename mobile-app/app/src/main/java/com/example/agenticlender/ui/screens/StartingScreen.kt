@@ -147,6 +147,13 @@ fun RegisterScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.logo),
+            contentDescription = "Agentic Lender Logo",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(90.dp)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "Create Borrower Account",
             style = MaterialTheme.typography.headlineLarge,
@@ -647,6 +654,13 @@ fun LoginScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.logo),
+            contentDescription = "Agentic Lender Logo",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(90.dp)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "Welcome Back",
             style = MaterialTheme.typography.headlineLarge,
