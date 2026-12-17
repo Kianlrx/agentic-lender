@@ -1,8 +1,10 @@
-# Market and Macro Researcher Agent: market and rate context from a static file.
+# Market and Macro Researcher Agent: market and rate context from data/market_context.json
+# (built from the Property Price Register and ECB statistics by train_valuation.py).
 
 from __future__ import annotations
 
 import json
+from datetime import date
 
 from al_ai.agents.base import Agent, Context, eur, write_reasoning
 from al_ai.config import resolve
@@ -28,10 +30,16 @@ class MarketAgent(Agent):
                                reasoning="No market context available.")
 
         as_of = data.get("as_of", "unknown date")
-        source = f"Static file {path.name}, dated {as_of}"
+        source = f"{data.get('sources', path.name)}, data up to {as_of}"
         local = data.get("counties", {}).get(county or "")
         nat, rates = data.get("national", {}), data.get("interest_rates", {})
-        warnings = [f"Context is from a static file dated {as_of}, not live data"]
+        warnings = [] if data.get("sources") else [f"Context is from a static file dated {as_of}, not live data"]
+        try:
+            age = (date.today() - date.fromisoformat(as_of)).days
+            if age > 90:
+                warnings.append(f"Market figures are {age} days old: run python train_valuation.py to refresh")
+        except ValueError:
+            warnings.append("Market figures have no valid date")
 
         # bullet points built in Python (the LLM only rewords these)
         bullets = []
@@ -58,13 +66,13 @@ class MarketAgent(Agent):
         prompt = (
             "Rewrite these facts as 3-5 short bullet points of market context for an underwriter assessing a "
             f"{app.property.property_type or 'property'} in {app.property.area or ''} {county or 'Ireland'}. "
-            "Use only these facts. The last bullet must say the context comes from a static file and give its date.\n"
+            "Use only these facts. The last bullet must say where the figures come from and give their date.\n"
             + "\n".join(f"- {b}" for b in bullets)
         )
         reasoning, model = write_reasoning(ctx, prompt)
         if model == "python-only":
             reasoning = "\n".join(f"• {b}" for b in bullets)
-        # static data, so medium confidence (lower with no county figures)
+        # a dated snapshot, so medium confidence (lower with no county figures)
         return AgentOutput(agent=self.name, status="OK" if local else "WARNING", result=result,
                            confidence=0.6 if local else 0.4, inputs_used=inputs_used,
                            warnings=warnings, reasoning=reasoning, model=model)

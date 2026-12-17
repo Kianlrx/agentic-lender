@@ -113,16 +113,32 @@ def test_no_green_discount_for_d1(doc):
     assert s["green_discount_applied"] is False
 
 
-def test_exempt_or_pending_ber_is_not_sent_to_valuation_model(doc):
+def test_exempt_or_pending_ber_still_valued_but_no_green_discount(doc):
     form(doc)["ber"] = "Exempt / Pending"
     result = run(doc)
     valuation = next(agent for agent in result.agents if agent.agent == "Valuation Agent")
     green = result.agents[-1].result["green_mortgage"]
 
     assert from_web_form("x", doc).property.ber_rating is None
-    assert valuation.status == "UNAVAILABLE"
-    assert any("ber_rating" in warning for warning in valuation.warnings)
+    assert valuation.status != "UNAVAILABLE"                   # BER is not a valuation input
     assert green["eligible"] is None
+
+
+def test_valuation_uses_eircode_area_and_new_build(doc):
+    form(doc)["propertyStatus"] = "New build"
+    app = from_web_form("x", doc)
+    assert app.property.eircode == "H91 X2Y3" and app.property.new_build is True
+    valuation = next(agent for agent in run(doc).agents if agent.agent == "Valuation Agent")
+    low, high = valuation.result["estimated_range"]
+    assert low < valuation.result["estimated_value"] < high
+    assert "Property Price Register" in valuation.result["estimate_basis"]
+
+
+def test_no_eircode_no_valuation(doc):
+    form(doc)["eircode"] = ""
+    valuation = next(agent for agent in run(doc).agents if agent.agent == "Valuation Agent")
+    assert valuation.status == "UNAVAILABLE"
+    assert any("eircode" in warning for warning in valuation.warnings)
 
 
 def test_red_flag_forces_refer(doc):
