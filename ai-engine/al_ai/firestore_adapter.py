@@ -126,6 +126,8 @@ def _set_path(target: dict, dotted: str, value: Any) -> None:
 def to_application(app_id: str, doc: dict, card_pct: float = 0.03) -> Application:
     if isinstance(doc.get("applicationData"), dict):
         return from_web_form(app_id, doc, card_pct)
+    if isinstance(doc.get("mobileData"), dict):
+        return from_mobile(app_id, {**doc["mobileData"], "status": doc.get("status")}, card_pct)
     if is_mobile(doc):
         return from_mobile(app_id, doc, card_pct)
     data: dict = {"application_id": app_id}
@@ -215,6 +217,7 @@ def assessment_summary(result: CommitteeResult, assessment_id: str) -> dict:
             "assessment_hash": result.assessment_hash,          # ledger audit hash
             "aprBasisPoints": s.get("apr_basis_points"),        # ledger APR, 375 = 3.75%
             "greenDiscountBps": s.get("green_discount_bps"),
+            "greenDiscountApplied": bool(s.get("green_discount_applied")),  # true when the APR includes it
             "greenMortgageEligible": s.get("green_mortgage_eligible"),
             "recommendation": s.get("recommendation"), "underwriterOption": s.get("underwriter_option"),
             "riskRating": s.get("risk_rating"), "dti": s.get("dti"), "lti": s.get("lti"), "ltv": s.get("ltv"),

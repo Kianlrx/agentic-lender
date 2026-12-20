@@ -41,6 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import com.google.firebase.Timestamp
 import com.google.firebase.storage.FirebaseStorage
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.agenticlender.data.ApplicationRepository
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 import androidx.compose.material3.Button
@@ -2323,11 +2326,6 @@ fun DocumentUploadScreen(
             if (fileSizeMb > 10.0) {
                 uploadErrorMessage = String.format(Locale.getDefault(), "File size exceeds 10 MB limit! (Selected: %.1f MB)", fileSizeMb)
             } else {
-                val storageRef = FirebaseStorage.getInstance().reference
-                    .child("documents")
-                    .child(uid)
-                    .child("${docId}_${System.currentTimeMillis()}_$fileName")
-
                 isUploading = true
                 uploadErrorMessage = null
 
@@ -2369,8 +2367,7 @@ fun DocumentUploadScreen(
                             isUploading = false
                             uploadErrorMessage = "Failed to obtain download URL: ${exc.localizedMessage}"
                         }
-                    }
-                    .addOnFailureListener { exc ->
+                    }.addOnFailureListener { exc ->
                         isUploading = false
                         uploadErrorMessage = "Upload failed: ${exc.localizedMessage}"
                     }

@@ -1,0 +1,31 @@
+// Emulator-only permissions for exercising the web portal with test accounts.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function hasRole(role) {
+      return request.auth != null && request.auth.token.role == role;
+    }
+    function assigned(data) {
+      return hasRole('broker') && data.brokerUid == request.auth.uid;
+    }
+    match /applications/{id} {
+      allow read: if hasRole('underwriter') || assigned(resource.data)
+        || (hasRole('applicant') && resource.data.createdBy == request.auth.uid);
+      allow create: if (hasRole('applicant') || hasRole('underwriter'))
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'Applied'
+        && !('brokerUid' in request.resource.data);
+      allow update: if (hasRole('underwriter')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['brokerUid', 'brokerEmail']))
+        || (hasRole('underwriter') && resource.data.status == 'Applied'
+        && request.resource.data.status in ['Approved', 'Declined']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'underwriterDecision']))
+        || (assigned(resource.data) && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['phone', 'applicantEmail', 'location']));
+      match /aiAssessments/{assessment} {
+        allow read: if hasRole('underwriter')
+          || assigned(get(/databases/$(database)/documents/applications/$(id)).data);
+      }
+    }
+  }
+}

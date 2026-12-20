@@ -406,7 +406,7 @@ fun UserDashboard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = if (isSubmitted) "Application Review Process" else "Application Status",
+                            text = if (isSubmitted) "Application submitted" else "Application Status",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -487,6 +487,7 @@ fun UserDashboard(
                     ) {
                         Button(
                             onClick = onNavigateToApplication,
+                            enabled = !isSubmitted,
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Color.White,
@@ -500,6 +501,7 @@ fun UserDashboard(
                         }
 
                         OutlinedButton(
+                            enabled = !isSubmitted,
                             onClick = {
                                 if (hasActiveApplication &&
                                     applicationStatus != AppWorkflowStatus.CLOSED &&

@@ -1,5 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { toPropertyHash } = require("../scripts/propertyHash");
 
 // tests for the LoanNote ledger: required fields, limits and the anti-fraud rules.
 describe("LoanNote", function () {
@@ -9,13 +10,14 @@ describe("LoanNote", function () {
   const auditHash = ethers.sha256(ethers.toUtf8Bytes("AI assessment")); //fake fingerprint of the AI assessment
 
   // approved builds a valid approved mortgage. pass in only the parts a test wants to change.
+  // the property is written as readable text and hashed here, pass propertyHash to send a specific hash instead.
   function approved(changes = {}) {
     const loan = {
       applicationId: "app-001",
       borrowerId: "uid-borrower-1",
       underwriterId: "uid-underwriter-1",
       bank: "Agentic Lender",
-      propertyId: "D02 X285",
+      propertyText: "D02 X285",
       loanAmount: 250000,
       termMonths: 360,
       apr: 375, //3.75%, sent by the AI engine
@@ -23,8 +25,9 @@ describe("LoanNote", function () {
       auditHash: auditHash,
       ...changes,
     };
+    const propertyHash = loan.propertyHash !== undefined ? loan.propertyHash : toPropertyHash(loan.propertyText);
     return [
-      loan.applicationId, loan.borrowerId, loan.underwriterId, loan.bank, loan.propertyId,
+      loan.applicationId, loan.borrowerId, loan.underwriterId, loan.bank, propertyHash,
       loan.loanAmount, loan.termMonths, loan.apr, loan.berRating, loan.auditHash,
     ];
   }
@@ -49,7 +52,7 @@ describe("LoanNote", function () {
     expect(loan.borrowerId).to.equal("uid-borrower-1");
     expect(loan.underwriterId).to.equal("uid-underwriter-1");
     expect(loan.bank).to.equal("Agentic Lender");
-    expect(loan.propertyId).to.equal("D02X285"); //saved without the space
+    expect(loan.propertyHash).to.equal(toPropertyHash("D02X285")); //hash of the Eircode without the space
     expect(loan.loanAmount).to.equal(250000);
     expect(loan.termMonths).to.equal(360);
     expect(loan.berRating).to.equal("B2");
@@ -66,7 +69,7 @@ describe("LoanNote", function () {
   // loan ids start at 1 and go up by one for each new loan.
   it("numbers the loans 1, 2, 3", async function () {
     await loanNote.mintLoan(...approved());
-    await loanNote.mintLoan(...approved({ applicationId: "app-002", propertyId: "T12 AB34" }));
+    await loanNote.mintLoan(...approved({ applicationId: "app-002", propertyText: "T12 AB34" }));
     expect(await loanNote.loanCount()).to.equal(2);
     expect((await loanNote.getLoan(2)).applicationId).to.equal("app-002");
   });
@@ -75,7 +78,7 @@ describe("LoanNote", function () {
   it("emits the LoanMinted event", async function () {
     await expect(loanNote.mintLoan(...approved()))
       .to.emit(loanNote, "LoanMinted")
-      .withArgs(1, "app-001", "D02X285", 250000, 375, auditHash);
+      .withArgs(1, "app-001", toPropertyHash("D02X285"), 250000, 375, auditHash);
   });
 
   // only the owner may mint, any other wallet must be rejected.
@@ -87,22 +90,22 @@ describe("LoanNote", function () {
   // every required text field must be filled in.
   it("rejects a mortgage with a missing ID or bank", async function () {
     const missing = [
-      ["applicationId", "Application ID is required"],
-      ["borrowerId", "Borrower ID is required"],
-      ["underwriterId", "Underwriter ID is required"],
-      ["bank", "Bank is required"],
-      ["propertyId", "Property ID is required"],
+      ["applicationId", "", "Application ID is required"],
+      ["borrowerId", "", "Borrower ID is required"],
+      ["underwriterId", "", "Underwriter ID is required"],
+      ["bank", "", "Bank is required"],
+      ["propertyHash", ethers.ZeroHash, "Property hash is required"], //the property is a hash, so empty means all zeros
     ];
-    for (const [field, message] of missing) {
-      await expect(loanNote.mintLoan(...approved({ [field]: "" })), field)
+    for (const [field, emptyValue, message] of missing) {
+      await expect(loanNote.mintLoan(...approved({ [field]: emptyValue })), field)
         .to.be.revertedWith(message);
     }
   });
 
-  // a property ID made of only spaces is still empty.
-  it("rejects a property ID that is only spaces", async function () {
-    await expect(loanNote.mintLoan(...approved({ propertyId: "   " })))
-      .to.be.revertedWith("Property ID is required");
+  // an all-zero property hash means no property was given.
+  it("rejects an all-zero property hash", async function () {
+    await expect(loanNote.mintLoan(...approved({ propertyHash: ethers.ZeroHash })))
+      .to.be.revertedWith("Property hash is required");
   });
 
   // with no audit hash nobody could prove the AI assessment later.
@@ -136,21 +139,21 @@ describe("LoanNote", function () {
   // anti-fraud: the same approval cannot be minted twice.
   it("blocks minting the same application twice", async function () {
     await loanNote.mintLoan(...approved());
-    await expect(loanNote.mintLoan(...approved({ propertyId: "T12 AB34" })))
+    await expect(loanNote.mintLoan(...approved({ propertyText: "T12 AB34" })))
       .to.be.revertedWith("Application already minted");
   });
 
   // anti-fraud: no two active mortgages on the same house, even if the eircode is typed differently.
   it("blocks a second active loan on the same property", async function () {
     await loanNote.mintLoan(...approved());
-    await expect(loanNote.mintLoan(...approved({ applicationId: "app-002", propertyId: "d02x285" })))
+    await expect(loanNote.mintLoan(...approved({ applicationId: "app-002", propertyText: "d02x285" })))
       .to.be.revertedWith("Property already has an active loan");
   });
 
   // once a loan is closed the house can get a new mortgage, and the old record stays.
   it("allows a new loan on a property after the old one is closed", async function () {
     await loanNote.mintLoan(...approved());
-    await expect(loanNote.closeLoan(1)).to.emit(loanNote, "LoanClosed").withArgs(1, "D02X285");
+    await expect(loanNote.closeLoan(1)).to.emit(loanNote, "LoanClosed").withArgs(1, toPropertyHash("D02X285"));
     await loanNote.mintLoan(...approved({ applicationId: "app-002" }));
     expect((await loanNote.getLoan(1)).isActive).to.equal(false); //old record still there
     expect(await loanNote.activeLoanOnProperty(ethers.keccak256(ethers.toUtf8Bytes("D02X285")))).to.equal(2);
@@ -162,6 +165,32 @@ describe("LoanNote", function () {
     await expect(loanNote.connect(stranger).closeLoan(1)).to.be.revertedWith("Only the owner can mint loans");
     await loanNote.closeLoan(1);
     await expect(loanNote.closeLoan(1)).to.be.revertedWith("Loan is not active");
+  });
+
+  // the same Eircode typed with different spaces and letter case must give the same hash.
+  it("gives the same property hash for differently typed Eircodes", function () {
+    expect(toPropertyHash("d02 x285")).to.equal(toPropertyHash("D02X285"));
+  });
+
+  // text with nothing left after cleaning has no hash.
+  it("gives no property hash for empty or space-only text", function () {
+    expect(toPropertyHash(" ")).to.equal(null);
+    expect(toPropertyHash("")).to.equal(null);
+  });
+
+  // privacy: the ledger and the event must hold only the hash, never the readable address.
+  it("stores and announces only the property hash, not the property text", async function () {
+    const transaction = await loanNote.mintLoan(...approved());
+    const receipt = await transaction.wait();
+    const loan = await loanNote.getLoan(1);
+    expect(loan.propertyHash).to.equal(toPropertyHash("D02 X285"));
+    expect(loan.propertyId).to.equal(undefined); //the old text field no longer exists
+    const storedTexts = loan.filter((value) => typeof value === "string");
+    expect(storedTexts).to.not.include("D02X285");
+    expect(storedTexts).to.not.include("D02 X285");
+    const event = receipt.logs.map((log) => loanNote.interface.parseLog(log)).find((parsed) => parsed.name === "LoanMinted");
+    expect(event.args.propertyHash).to.equal(toPropertyHash("D02 X285"));
+    expect(event.args.propertyId).to.equal(undefined);
   });
 
   // the audit check says true for the real assessment and false for an edited one.

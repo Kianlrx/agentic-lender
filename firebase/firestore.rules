@@ -10,6 +10,16 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == userId;
     }
 
+    function roleIs(role) {
+      return signedIn() && request.auth.token.get('role', 'applicant') == role;
+    }
+
+    function canReadApplication(application) {
+      return roleIs('underwriter')
+        || (roleIs('broker')
+          && application.get('brokerUid', '') == request.auth.uid);
+    }
+
     match /users/{userId} {
       allow read, write: if ownsUser(userId);
       match /{allSubcollections=**} {
@@ -17,10 +27,35 @@ service cloud.firestore {
       }
     }
 
+    match /applicationDrafts/{userId} {
+      function hasSubmittedMobileApplication() {
+        let applicationId = 'mobile-' + userId;
+        return existsAfter(/databases/$(database)/documents/applications/$(applicationId));
+      }
+
+      allow get: if ownsUser(userId) && roleIs('applicant');
+      allow create: if ownsUser(userId) && roleIs('applicant')
+        && !request.resource.data.get('isApplicationSubmitted', false);
+      allow update: if ownsUser(userId) && roleIs('applicant')
+        && !resource.data.get('isApplicationSubmitted', false)
+        && (!request.resource.data.get('isApplicationSubmitted', false)
+          || (request.resource.data.keys().hasOnly([
+            'isApplicationSubmitted', 'status', 'submittedAt'
+          ])
+            && request.resource.data.isApplicationSubmitted == true
+            && request.resource.data.status == 'Applied'
+            && request.resource.data.submittedAt == request.time
+            && hasSubmittedMobileApplication()));
+    }
+
     match /applications/{applicationId} {
       allow read, write: if signedIn();
       match /{allSubcollections=**} {
         allow read, write: if signedIn();
+      }
+
+      match /aiAssessments/{assessmentId} {
+        allow read: if signedIn();
       }
     }
 

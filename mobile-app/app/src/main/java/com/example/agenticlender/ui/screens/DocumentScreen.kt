@@ -47,7 +47,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,10 +63,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.google.firebase.Timestamp
+import com.example.agenticlender.data.ApplicationRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -88,7 +89,6 @@ data class DocumentItemData(
     var fileName: String? = null,
     var fileSize: String? = null,
     var fileType: String? = null,
-    var downloadUrl: String? = null,
     var rejectionReason: String? = null,
     var reviewedBy: String? = null
 )
@@ -101,6 +101,8 @@ fun DocumentsScreen(
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
+    val repository = remember { ApplicationRepository(db) }
+    val scope = rememberCoroutineScope()
     val currentUser = auth.currentUser
 
     // Screen state variables
@@ -264,7 +266,7 @@ fun DocumentsScreen(
                     }
                     .addOnFailureListener { exc: Exception ->
                         isUploading = false
-                        uploadErrorMessage = "Firebase Storage Upload Failed: ${exc.localizedMessage}"
+                        uploadErrorMessage = "Upload failed: ${exc.localizedMessage}"
                     }
             }
         }
@@ -288,34 +290,24 @@ fun DocumentsScreen(
         }
     }
 
-    // Sync uploaded document statuses from Firestore
-    LaunchedEffect(currentUser?.uid) {
-        currentUser?.uid?.let { uid ->
-            db.collection("users").document(uid).collection("documents").get()
-                .addOnSuccessListener { snapshot ->
-                    if (snapshot != null && !snapshot.isEmpty) {
-                        val fetchedList = documents.map { docItem ->
-                            val matchDoc = snapshot.documents.find { it.id == docItem.id }
-                            if (matchDoc != null && matchDoc.exists()) {
-                                val statusStr = matchDoc.getString("status") ?: docItem.status.name
-                                val status = try { DocumentStatus.valueOf(statusStr) } catch (_: Exception) { docItem.status }
-                                docItem.copy(
-                                    status = status,
-                                    fileName = matchDoc.getString("fileName") ?: docItem.fileName,
-                                    fileSize = matchDoc.getString("fileSize") ?: docItem.fileSize,
-                                    fileType = matchDoc.getString("fileType") ?: docItem.fileType,
-                                    downloadUrl = matchDoc.getString("downloadUrl") ?: docItem.downloadUrl,
-                                    rejectionReason = matchDoc.getString("rejectionReason") ?: docItem.rejectionReason,
-                                    reviewedBy = matchDoc.getString("reviewedBy") ?: docItem.reviewedBy
-                                )
-                            } else {
-                                docItem
-                            }
-                        }
-                        documents = fetchedList
+    DisposableEffect(currentUser?.uid) {
+        val registration = currentUser?.uid?.let { uid ->
+            db.collection("applicationDrafts").document(uid)
+                .addSnapshotListener { snapshot, _ ->
+                    val attachments = snapshot?.get("attachments") as? Map<*, *>
+                    documents = documents.map { item ->
+                        val attachment = attachments?.get(item.id) as? Map<*, *>
+                        val fileSize = (attachment?.get("fileSize") as? Number)?.toDouble()
+                        item.copy(
+                            status = if (attachment == null) DocumentStatus.MISSING else DocumentStatus.UPLOADED,
+                            fileName = attachment?.get("fileName") as? String,
+                            fileType = attachment?.get("fileType") as? String,
+                            fileSize = fileSize?.let { String.format(Locale.getDefault(), "%.1f MB", it / (1024 * 1024)) }
+                        )
                     }
                 }
         }
+        onDispose { registration?.remove() }
     }
 
     // Progress counter
@@ -576,9 +568,6 @@ fun DocumentsScreen(
                     Text("File Name: ${doc.fileName ?: "No file attached"}")
                     Text("File Size: ${doc.fileSize ?: "N/A"}")
                     Text("Status: ${doc.status.label}")
-                    if (!doc.downloadUrl.isNullOrBlank()) {
-                        Text("Firebase Storage URL:\n${doc.downloadUrl}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-                    }
                     if (!doc.rejectionReason.isNullOrBlank()) {
                         Text("Rejection Reason: ${doc.rejectionReason}", color = MaterialTheme.colorScheme.error)
                     }

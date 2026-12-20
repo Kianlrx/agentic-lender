@@ -46,11 +46,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.agenticlender.R
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.agenticlender.data.ApplicationRepository
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.launch
 
 // App welcome & landing screen
 @Composable
@@ -458,9 +461,12 @@ fun SelectApplicationTypeScreen(
 ) {
     val currentUser = FirebaseAuth.getInstance().currentUser
     val db = FirebaseFirestore.getInstance()
+    val repository = remember { ApplicationRepository(db) }
+    val scope = rememberCoroutineScope()
 
     var selectedType by rememberSaveable { mutableStateOf<String?>(null) }
     var errorMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var saving by remember { mutableStateOf(false) }
 
     LaunchedEffect(currentUser?.uid) {
         currentUser?.uid?.let { uid ->
@@ -594,38 +600,24 @@ fun SelectApplicationTypeScreen(
                     return@Button
                 }
 
-                val user = FirebaseAuth.getInstance().currentUser
-                val userId = user?.uid
-                if (userId != null) {
-                    val uniqueAppId = "APP-${System.currentTimeMillis()}"
-                    val now = Timestamp.now()
-
-                    val appRecord = hashMapOf(
-                        "applicationId" to uniqueAppId,
-                        "borrowerUid" to userId,
-                        "borrowerEmail" to (user.email ?: ""),
-                        "applicationType" to selectedType,
-                        "status" to "Draft",
-                        "createdAt" to now,
-                        "updatedAt" to now
-                    )
-
-                    val userRecord = hashMapOf(
-                        "activeApplicationId" to uniqueAppId,
-                        "applicationType" to selectedType,
-                        "applicationStatus" to "Draft",
-                        "applicationTypeSelectedAt" to now
-                    )
-
-                    val db = FirebaseFirestore.getInstance()
-                    db.collection("applications").document(uniqueAppId).set(appRecord, SetOptions.merge())
-                    db.collection("applications").document(userId).set(appRecord, SetOptions.merge())
-                    db.collection("users").document(userId).set(userRecord, SetOptions.merge())
+                val userId = currentUser?.uid ?: return@Button
+                val applicationType = selectedType ?: return@Button
+                saving = true
+                errorMessage = null
+                scope.launch {
+                    try {
+                        repository.saveDraft(userId, mapOf("applicationType" to applicationType))
+                        repository.saveUserUpdates(userId, mapOf("applicationType" to applicationType))
+                        onTypeSelected()
+                    } catch (error: Exception) {
+                        errorMessage = error.localizedMessage ?: "Could not start the application."
+                    } finally {
+                        saving = false
+                    }
                 }
-                onTypeSelected()
             },
             modifier = Modifier.fillMaxWidth(),
-            enabled = selectedType != null
+            enabled = selectedType != null && !saving
         ) {
             Text(text = "Next: Begin Application Form")
         }

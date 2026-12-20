@@ -66,6 +66,8 @@ class Property(BaseModel):
     ber_rating: Optional[str] = None           # A1 ... G
     county: Optional[str] = None
     area: Optional[str] = None
+    eircode: Optional[str] = None              # routing key (first 3 characters) picks the price area
+    new_build: Optional[bool] = None
     asking_price: Optional[float] = None
 
 

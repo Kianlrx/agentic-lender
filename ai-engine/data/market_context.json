@@ -1,28 +1,147 @@
 {
-  "as_of": "2026-10-01",
-  "source_note": "PROTOTYPE: hand-written static figures for the demo. Edit by hand; replace with CSO / Daft.ie / PPR figures before relying on them.",
-  "national": {
-    "annual_price_change_pct": 6.5,
-    "note": "Prices still rising nationally, driven by limited housing supply."
+ "as_of": "2026-11-27",
+ "source_note": "Built by train_valuation.py from the Property Price Register (sales up to 2026-11-27) and ECB statistics. Prices are medians of full-market-price sales; run python train_valuation.py to refresh.",
+ "sources": "Property Price Register, ECB",
+ "national": {
+  "annual_price_change_pct": 6.7,
+  "median_price": 400000.0,
+  "note": "56,770 sales nationally in the last 12 months (Property Price Register)."
+ },
+ "interest_rates": {
+  "ecb_deposit_rate_pct": 2.5,
+  "typical_new_mortgage_rate_pct": 3.43,
+  "note": "ECB deposit rate as of 2026-12-03; average Irish rate on new mortgages for house purchase in 2026-10 (ECB MFI interest rate statistics)."
+ },
+ "counties": {
+  "Carlow": {
+   "annual_price_change_pct": 12.1,
+   "median_price": 304000.0,
+   "note": "500 sales in the last 12 months (Property Price Register)."
   },
-  "interest_rates": {
-    "ecb_deposit_rate_pct": 2.0,
-    "typical_new_mortgage_rate_pct": 3.9,
-    "note": "Rates have eased from their 2023 peak; fixed rates are generally cheaper than variable."
+  "Cavan": {
+   "annual_price_change_pct": 6.1,
+   "median_price": 260000.0,
+   "note": "679 sales in the last 12 months (Property Price Register)."
   },
-  "counties": {
-    "Dublin":    {"annual_price_change_pct": 5.0, "median_price": 465000, "note": "Strong demand; apartments rising more slowly than houses."},
-    "Cork":      {"annual_price_change_pct": 7.5, "median_price": 340000, "note": "City and commuter belt rising fast."},
-    "Galway":    {"annual_price_change_pct": 7.0, "median_price": 330000, "note": "Tight supply in the city."},
-    "Kildare":   {"annual_price_change_pct": 6.0, "median_price": 380000, "note": "Dublin commuter demand."},
-    "Meath":     {"annual_price_change_pct": 6.0, "median_price": 360000, "note": "Dublin commuter demand."},
-    "Wicklow":   {"annual_price_change_pct": 5.5, "median_price": 450000, "note": "High prices near the Dublin border."},
-    "Limerick":  {"annual_price_change_pct": 8.0, "median_price": 280000, "note": "Strong growth from a lower base."},
-    "Louth":     {"annual_price_change_pct": 7.0, "median_price": 300000, "note": "M1 corridor demand."},
-    "Waterford": {"annual_price_change_pct": 7.5, "median_price": 270000, "note": "Steady growth."},
-    "Kerry":     {"annual_price_change_pct": 6.5, "median_price": 260000, "note": "Holiday-home demand in some areas."},
-    "Mayo":      {"annual_price_change_pct": 8.5, "median_price": 210000, "note": "Lower prices, fast percentage growth."},
-    "Donegal":   {"annual_price_change_pct": 9.0, "median_price": 190000, "note": "Lowest prices; mica-affected properties need extra checks."},
-    "Leitrim":   {"annual_price_change_pct": 9.5, "median_price": 170000, "note": "Small market; few sales, so trends are noisy."}
+  "Clare": {
+   "annual_price_change_pct": 8.3,
+   "median_price": 325000.0,
+   "note": "1,244 sales in the last 12 months (Property Price Register)."
+  },
+  "Cork": {
+   "annual_price_change_pct": 6.6,
+   "median_price": 390000.0,
+   "note": "6,546 sales in the last 12 months (Property Price Register)."
+  },
+  "Donegal": {
+   "annual_price_change_pct": 16.1,
+   "median_price": 221000.0,
+   "note": "1,378 sales in the last 12 months (Property Price Register)."
+  },
+  "Dublin": {
+   "annual_price_change_pct": 1.0,
+   "median_price": 500000.0,
+   "note": "17,990 sales in the last 12 months (Property Price Register)."
+  },
+  "Galway": {
+   "annual_price_change_pct": 9.7,
+   "median_price": 395000.0,
+   "note": "2,551 sales in the last 12 months (Property Price Register)."
+  },
+  "Kerry": {
+   "annual_price_change_pct": 5.2,
+   "median_price": 305000.0,
+   "note": "1,216 sales in the last 12 months (Property Price Register)."
+  },
+  "Kildare": {
+   "annual_price_change_pct": 2.3,
+   "median_price": 450000.0,
+   "note": "3,438 sales in the last 12 months (Property Price Register)."
+  },
+  "Kilkenny": {
+   "annual_price_change_pct": 6.0,
+   "median_price": 355000.0,
+   "note": "992 sales in the last 12 months (Property Price Register)."
+  },
+  "Laois": {
+   "annual_price_change_pct": 14.7,
+   "median_price": 350000.0,
+   "note": "1,083 sales in the last 12 months (Property Price Register)."
+  },
+  "Leitrim": {
+   "annual_price_change_pct": 16.3,
+   "median_price": 235000.0,
+   "note": "408 sales in the last 12 months (Property Price Register)."
+  },
+  "Limerick": {
+   "annual_price_change_pct": -1.5,
+   "median_price": 320000.0,
+   "note": "1,855 sales in the last 12 months (Property Price Register)."
+  },
+  "Longford": {
+   "annual_price_change_pct": 5.3,
+   "median_price": 200000.0,
+   "note": "370 sales in the last 12 months (Property Price Register)."
+  },
+  "Louth": {
+   "annual_price_change_pct": 9.4,
+   "median_price": 383000.0,
+   "note": "1,935 sales in the last 12 months (Property Price Register)."
+  },
+  "Mayo": {
+   "annual_price_change_pct": 11.0,
+   "median_price": 246000.0,
+   "note": "1,230 sales in the last 12 months (Property Price Register)."
+  },
+  "Meath": {
+   "annual_price_change_pct": 7.5,
+   "median_price": 430000.0,
+   "note": "2,502 sales in the last 12 months (Property Price Register)."
+  },
+  "Monaghan": {
+   "annual_price_change_pct": 4.6,
+   "median_price": 251000.0,
+   "note": "435 sales in the last 12 months (Property Price Register)."
+  },
+  "Offaly": {
+   "annual_price_change_pct": 8.0,
+   "median_price": 297000.0,
+   "note": "767 sales in the last 12 months (Property Price Register)."
+  },
+  "Roscommon": {
+   "annual_price_change_pct": 17.1,
+   "median_price": 240000.0,
+   "note": "690 sales in the last 12 months (Property Price Register)."
+  },
+  "Sligo": {
+   "annual_price_change_pct": 10.0,
+   "median_price": 275000.0,
+   "note": "804 sales in the last 12 months (Property Price Register)."
+  },
+  "Tipperary": {
+   "annual_price_change_pct": 1.9,
+   "median_price": 265000.0,
+   "note": "1,434 sales in the last 12 months (Property Price Register)."
+  },
+  "Waterford": {
+   "annual_price_change_pct": 9.4,
+   "median_price": 328000.0,
+   "note": "1,559 sales in the last 12 months (Property Price Register)."
+  },
+  "Westmeath": {
+   "annual_price_change_pct": 7.5,
+   "median_price": 338000.0,
+   "note": "1,094 sales in the last 12 months (Property Price Register)."
+  },
+  "Wexford": {
+   "annual_price_change_pct": 8.3,
+   "median_price": 325000.0,
+   "note": "2,047 sales in the last 12 months (Property Price Register)."
+  },
+  "Wicklow": {
+   "annual_price_change_pct": 8.9,
+   "median_price": 490000.0,
+   "note": "2,023 sales in the last 12 months (Property Price Register)."
   }
+ }
 }

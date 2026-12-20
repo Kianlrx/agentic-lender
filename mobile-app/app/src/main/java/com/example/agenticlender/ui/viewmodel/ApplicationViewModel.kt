@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 // Holds the UI state for the mortgage application screens.
@@ -44,15 +45,26 @@ class ApplicationViewModel(
     private var currentJob: Job? = null
     // User ID of the currently signed-in user being observed
     private var activeUid: String? = null
+    private val auth = FirebaseAuth.getInstance()
+    private val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+        val uid = firebaseAuth.currentUser?.uid
+        if (uid == null) {
+            currentJob?.cancel()
+            activeUid = null
+            _uiState.value = ApplicationUiState()
+        } else {
+            observeApplication(uid)
+        }
+    }
 
     init {
-        val auth = FirebaseAuth.getInstance()
-        // Listen to application data for the current user when ViewModel is created
         observeApplication(auth.currentUser?.uid)
-        // Automatically update observation if the user logs in, logs out, or switches accounts
-        auth.addAuthStateListener { firebaseAuth ->
-            observeApplication(firebaseAuth.currentUser?.uid)
-        }
+        auth.addAuthStateListener(authListener)
+    }
+
+    override fun onCleared() {
+        auth.removeAuthStateListener(authListener)
+        super.onCleared()
     }
 
     // Connects to Firestore to stream real-time application updates for the user.
@@ -70,11 +82,12 @@ class ApplicationViewModel(
         if (activeUid == uid && (currentJob?.isActive == true)) return
         activeUid = uid
         currentJob?.cancel()
+        _uiState.value = ApplicationUiState(isLoading = true)
         currentJob = viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
-            // Listen to real-time updates from our database repository
-            repository.getApplicationStream(uid).collect { appData ->
-                // Check Step 1: Personal Details completion
+            repository.getApplicationStream(uid).catch { error ->
+                _uiState.value = ApplicationUiState(errorMessage = error.localizedMessage)
+            }.collect { appData ->
                 val step1Complete = appData.firstName.isNotBlank() && (appData.streetAddress.isNotBlank() || appData.address.isNotBlank())
                 val step1HasAny = listOf(
                     appData.firstName, appData.lastName, appData.dob, appData.phone, appData.email,
@@ -231,14 +244,21 @@ class ApplicationViewModel(
             onComplete()
             return
         }
+        if (_uiState.value.isLoading) return
+        _uiState.value = _uiState.value.copy(isLoading = true)
         viewModelScope.launch {
             try {
                 repository.submitApplication(uid, data)
+                if (auth.currentUser?.uid != uid) return@launch
                 _uiState.value = _uiState.value.copy(successMessage = "Application Submitted Successfully 🎉", errorMessage = null)
                 onComplete()
             } catch (e: Exception) {
+                if (auth.currentUser?.uid != uid) return@launch
                 _uiState.value = _uiState.value.copy(errorMessage = "Failed to submit: ${e.localizedMessage}", successMessage = null)
-                onComplete()
+            } finally {
+                if (auth.currentUser?.uid == uid) {
+                    _uiState.value = _uiState.value.copy(isLoading = false)
+                }
             }
         }
     }

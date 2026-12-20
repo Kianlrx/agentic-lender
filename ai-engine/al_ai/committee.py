@@ -91,6 +91,7 @@ def build_summary(app: Application, outputs: list[AgentOutput], config: dict) ->
         "apr_basis_points": pricing.get("apr_basis_points"),
         "apr_pct": pricing.get("apr_pct"),
         "green_discount_bps": pricing.get("green_discount_bps", 0),
+        "green_discount_applied": (pricing.get("green_discount_bps") or 0) > 0,  # 0.25% taken off the APR
         "thresholds_source": config.get("thresholds_source"),
         "notes": notes,
         "missing_fields": app.missing_fields,

@@ -1,10 +1,15 @@
 package com.example.agenticlender.data
 
+import android.net.Uri
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
+import java.util.UUID
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -286,6 +291,7 @@ class ApplicationRepository(
 
         // Save submission payload to primary application doc
         db.collection("applications").document(uid).set(payload, SetOptions.merge()).await()
+        db.collection("applications").document("mobile-$uid").set(payload, SetOptions.merge()).await()
 
         // Sync to active application doc if linked
         try {
@@ -302,6 +308,37 @@ class ApplicationRepository(
             "updatedAt" to now
         )
         db.collection("users").document(uid).set(userUpdate, SetOptions.merge()).await()
+    }
+
+    suspend fun uploadAttachment(
+        uid: String,
+        uri: Uri,
+        documentId: String,
+        title: String,
+        fileName: String,
+        contentType: String
+    ): Map<String, Any> {
+        val storagePath = "mortgageApplications/$uid/mobile-$uid/${UUID.randomUUID()}"
+        val file = FirebaseStorage.getInstance().reference.child(storagePath)
+        val upload = file.putFile(uri, StorageMetadata.Builder().setContentType(contentType).build()).await()
+        val attachment = mapOf(
+            "title" to title,
+            "fileName" to fileName,
+            "fileSize" to upload.totalByteCount,
+            "fileType" to contentType,
+            "storagePath" to storagePath
+        )
+        val draftUpdates = mutableMapOf<String, Any?>("attachments" to mapOf(documentId to attachment))
+        val flag = when (documentId) {
+            "passport" -> "isPassportUploaded"
+            "payslips" -> "isPayslipUploaded"
+            "bank_statements" -> "isBankStatementUploaded"
+            "utility_bill", "address_proof" -> "isAddressProofUploaded"
+            else -> null
+        }
+        if (flag != null) draftUpdates[flag] = true
+        saveDraft(uid, draftUpdates)
+        return attachment
     }
 }
 

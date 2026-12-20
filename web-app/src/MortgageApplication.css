@@ -1,5 +1,5 @@
 .mortgage-application {
-  max-width: 860px;
+  max-width: none;
   margin: 0 auto;
 }
 
@@ -46,7 +46,7 @@
 }
 
 .mortgage-progress-track {
-  height: 9px;
+  height: 4px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--muted-bg);
@@ -56,12 +56,12 @@
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 180ms ease;
+
 }
 
 .mortgage-step-list {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
   gap: 0.5rem;
   margin: 1rem 0 0;
   padding: 0;
@@ -70,6 +70,7 @@
 
 .mortgage-step-list li {
   display: grid;
+  align-content: start;
   justify-items: center;
   gap: 0.35rem;
   min-width: 0;
@@ -87,7 +88,7 @@
   background: var(--panel-bg);
   color: var(--muted-text);
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .mortgage-step-list li.is-current .mortgage-step-number,
@@ -99,13 +100,13 @@
 
 .mortgage-step-list li.is-current .mortgage-step-name {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .mortgage-step-name {
   overflow: hidden;
   max-width: 100%;
-  font-size: 0.72rem;
+  font-size: 13px;
   line-height: 1.2;
   text-overflow: ellipsis;
 }
@@ -119,28 +120,18 @@
 }
 
 .mortgage-section-heading {
-  padding: 1.25rem 1.5rem;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
   background: var(--panel-raised);
 }
 
-.mortgage-section-heading > span {
-  color: var(--link);
-  font-size: 0.76rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
 
 .mortgage-section-heading h3 {
-  margin: 0.2rem 0;
+  margin: 0;
   font-size: 1.3rem;
 }
 
-.mortgage-section-heading p {
-  margin: 0;
-  color: var(--muted-text);
-  font-size: 0.9rem;
-}
 
 .mortgage-step-content {
   padding: 1.5rem;
@@ -164,11 +155,11 @@
   margin-bottom: 1rem;
   color: var(--text);
   font-size: 0.9rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .mortgage-required-marker {
-  color: #b3261e;
+  color: #b54747;
 }
 
 .mortgage-field small,
@@ -352,7 +343,7 @@
 .mortgage-solicitor > legend {
   padding: 0 0.4rem;
   color: var(--text);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .mortgage-repeat-group {
@@ -377,13 +368,13 @@
   padding: 0 0.35rem;
   color: var(--muted-text);
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .secondary-button.mortgage-remove-button {
   margin-bottom: 0.25rem;
-  border-color: #b3261e;
-  background: #b3261e;
+  border-color: #b54747;
+  background: #b54747;
   color: #fff;
 }
 
@@ -393,7 +384,7 @@
 }
 
 .secondary-button.mortgage-remove-button:focus-visible {
-  outline: 2px solid #b3261e;
+  outline: 2px solid #b54747;
   outline-offset: 2px;
 }
 
@@ -443,7 +434,7 @@
 }
 
 .mortgage-balance.is-balanced strong {
-  color: #25825d;
+  color: var(--link);
 }
 
 .mortgage-balance.is-unbalanced strong {
@@ -462,7 +453,7 @@
   border: 1px solid var(--border);
   border-radius: var(--control-radius);
   color: var(--text);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .mortgage-declarations {
@@ -527,7 +518,7 @@
   }
 
   .mortgage-step-name {
-    font-size: 0.68rem;
+    font-size: 12px;
   }
 
   .mortgage-section-heading,

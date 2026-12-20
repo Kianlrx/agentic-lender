@@ -20,6 +20,24 @@ Open the localhost URL printed by Vite (normally `http://localhost:5173/`).
 `npm.cmd` invokes the Windows command shim and works when PowerShell script
 execution policy blocks `npm.ps1`.
 
+## Local role testing
+
+Use Node.js 22 and a JDK 21 or newer on PATH. From web-app, run
+`npm.cmd run emulators` in one terminal and `npm.cmd run dev:roles` in another.
+Open the address printed by Vite. The sign-in page identifies the local
+environment. The Auth and Firestore emulators use ports 9099 and 8080.
+Accounts and applications last for the emulator session.
+
+Choose Applicant, Broker or Underwriter when creating a test account.
+The local Auth emulator sets the role claim. An applicant can submit and
+track their own cases. Underwriters can submit, assign a case using a registered
+broker's email, and decide applications with Applied status. Brokers can edit
+contact fields on assigned cases. Original submitted answers stay available
+for review. AI analysis runs only in the connected portal.
+
+The emulator uses the demo-agentic-lender project and tests/local.rules.
+The default dev command and production build use the shared Firebase project.
+
 ## Underwriter application review
 
 Selecting an application from the pipeline or search opens its review page.
@@ -34,9 +52,8 @@ at web-app build time when hosting it elsewhere. Deploy the updated Firestore
 rules to let signed-in users read agent assessment documents.
 
 Approve records `status: "Approved"` and deny records `status: "Declined"` in
-Firestore. Neither action currently triggers the ledger. Account roles are
-not implemented yet, so any signed-in user can currently access the review
-page and trigger analysis.
+Firestore. Neither action currently triggers the ledger. The connected portal reads roles from Firebase Auth custom claims.
+Staff provisioning is described in the [Firebase guide](../firebase/README.md).
 
 ## Build and preview
 
@@ -54,13 +71,9 @@ sign-in or Firestore operations. Setup and the rules' security limitations are
 documented in [the Firebase README](../firebase/README.md).
 
 The application form writes records to `applications` with flat borrower and
-loan fields plus the full form in `applicationData`. The web app shows the
-entire collection to every signed-in user. Firestore rules temporarily allow
-every signed-in user to read, edit, and delete any application; creating one
-still requires `createdBy` to match the submitting user's UID. This broad
-access is only for the prototype and is not suitable for real borrower data.
-See [Firebase setup](../firebase/README.md) before deploying rules or using
-real applicant data.
+loan fields plus the full form in `applicationData`. In the shared project, applicants submit applications,
+brokers read assigned cases and underwriters review the full pipeline and
+record decisions. See [Firebase setup](../firebase/README.md).
 
 The form collects underwriting details and AI-analysis consent in
 `applicationData` and `consent`. The AI engine can read these applications
