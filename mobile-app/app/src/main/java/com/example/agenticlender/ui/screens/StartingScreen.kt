@@ -4,7 +4,6 @@ import android.util.Patterns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -151,6 +150,13 @@ fun RegisterScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.logo),
+            contentDescription = "Agentic Lender Logo",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(90.dp)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "Create Borrower Account",
             style = MaterialTheme.typography.headlineLarge,
@@ -393,10 +399,10 @@ fun VerifyEmailScreen(
                 message = null
                 errorMessage = null
 
-                auth.currentUser?.reload()?.addOnCompleteListener { task ->
+                auth.currentUser?.reload()?.addOnCompleteListener { _ ->
                     isLoading = false
                     val refreshedUser = auth.currentUser
-                    if (refreshedUser != null && refreshedUser.isEmailVerified) {
+                    if ((refreshedUser != null) && refreshedUser.isEmailVerified) {
                         refreshedUser.uid.let { uid ->
                             FirebaseFirestore.getInstance().collection("users").document(uid)
                                 .update("isEmailVerified", true)
@@ -640,6 +646,13 @@ fun LoginScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Image(
+            painter = painterResource(id = R.drawable.logo),
+            contentDescription = "Agentic Lender Logo",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(90.dp)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = "Welcome Back",
             style = MaterialTheme.typography.headlineLarge,

@@ -39,12 +39,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import com.google.firebase.Timestamp
+import com.google.firebase.storage.FirebaseStorage
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.agenticlender.data.ApplicationRepository
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -82,14 +83,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.agenticlender.ui.viewmodel.ApplicationViewModel
 import com.google.firebase.auth.FirebaseAuth
 
-// Application step progress enum
 enum class StepStatus(val label: String, val color: Color) {
     COMPLETED("Completed", Color(0xFF43A047)),
     IN_PROGRESS("In Progress", Color(0xFF1E88E5)),
     NOT_STARTED("Not Started", Color(0xFF757575))
 }
 
-// Main Application Hub showing all steps & full application review button
+// Main Application
 @Composable
 fun ApplicationScreen(
     viewModel: ApplicationViewModel = viewModel(),
@@ -146,7 +146,7 @@ fun ApplicationScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "$applicationType Application • REF-2025-${currentUser?.uid?.take(4)?.uppercase() ?: "8841"}",
+                    text = "$applicationType Application • REF-${currentUser?.uid?.take(6)?.uppercase() ?: "DRAFT"}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -296,7 +296,7 @@ fun ApplicationScreen(
     }
 }
 
-// Step card item component
+// Step card item
 @Composable
 private fun ApplicationStepCard(
     stepNumber: Int,
@@ -360,7 +360,7 @@ private fun ApplicationStepCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "$stepNumber. $title",
+                        text = title,
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
@@ -402,25 +402,98 @@ private fun ApplicationStepCard(
 @Composable
 fun SubScreenHeader(
     title: String,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    stepNumber: Int? = null,
+    totalSteps: Int = 8
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        IconButton(onClick = onNavigateBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back"
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            IconButton(onClick = onNavigateBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back"
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            if (stepNumber != null) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = stepNumber.toString(),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold
             )
         }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold
-        )
+
+        if (stepNumber != null && stepNumber in 1..totalSteps) {
+            val progressFraction = stepNumber.toFloat() / totalSteps.toFloat()
+            val progressPercent = (progressFraction * 100).toInt()
+            val remainingSteps = totalSteps - stepNumber
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Step $stepNumber of $totalSteps ($progressPercent% Complete)",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = if (remainingSteps > 0) "$remainingSteps ${if (remainingSteps == 1) "step" else "steps"} left" else "Final step!",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    LinearProgressIndicator(
+                        progress = { progressFraction },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -438,7 +511,7 @@ fun InputGuidanceLabel(text: String) {
 
 @Composable
 fun rememberDatePicker(onDateSelected: (String) -> Unit): () -> Unit {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     return {
         val cal = java.util.Calendar.getInstance()
         android.app.DatePickerDialog(
@@ -499,8 +572,8 @@ fun PersonalDetailsScreen(
 
     var hasInitialized by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(appData) {
-        if (!hasInitialized) {
+    LaunchedEffect(appData, uiState.isLoading) {
+        if (!hasInitialized && !uiState.isLoading) {
             if (appData.firstName.isNotBlank()) firstName = appData.firstName
             if (appData.lastName.isNotBlank()) lastName = appData.lastName
             if (appData.dob.isNotBlank() && appData.dob != "Not provided") dob = appData.dob
@@ -570,10 +643,11 @@ fun PersonalDetailsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SubScreenHeader(
-            title = "1. Personal Details",
+            title = "Personal Details",
             onNavigateBack = {
                 if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack()
-            }
+            },
+            stepNumber = 1
         )
         if (isReadOnly) {
             Surface(
@@ -761,6 +835,7 @@ fun PersonalDetailsScreen(
                 onValueChange = { coFirstName = it },
                 label = { Text("Co-Applicant First Name") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
@@ -768,6 +843,7 @@ fun PersonalDetailsScreen(
                 onValueChange = { coLastName = it },
                 label = { Text("Co-Applicant Last Name") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
@@ -775,6 +851,7 @@ fun PersonalDetailsScreen(
                 onValueChange = { coDob = it },
                 label = { Text("Co-Applicant DOB (DD/MM/YYYY)") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
@@ -782,6 +859,7 @@ fun PersonalDetailsScreen(
                 onValueChange = { coPhone = it },
                 label = { Text("Co-Applicant Phone") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
@@ -789,6 +867,7 @@ fun PersonalDetailsScreen(
                 onValueChange = { coEmail = it },
                 label = { Text("Co-Applicant Email") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -880,8 +959,8 @@ fun EmploymentAndIncomeScreen(
 
     var hasInitialized by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(appData) {
-        if (!hasInitialized) {
+    LaunchedEffect(appData, uiState.isLoading) {
+        if (!hasInitialized && !uiState.isLoading) {
             if (appData.employerName.isNotBlank()) employerName = appData.employerName
             if (appData.jobTitle.isNotBlank()) jobTitle = appData.jobTitle
             if (appData.employmentType.isNotBlank()) employmentType = appData.employmentType
@@ -917,10 +996,11 @@ fun EmploymentAndIncomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SubScreenHeader(
-            title = "2. Employment & Income",
+            title = "Employment & Income",
             onNavigateBack = {
                 if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack()
-            }
+            },
+            stepNumber = 2
         )
         if (isReadOnly) {
             Surface(
@@ -1106,6 +1186,7 @@ fun DebtsAndCommitmentsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val appData = uiState.applicationData
+    val isReadOnly = appData.isApplicationSubmitted
 
     var creditCardLimit by rememberSaveable { mutableStateOf("") }
     var existingLoanRepayment by rememberSaveable { mutableStateOf("") }
@@ -1113,8 +1194,8 @@ fun DebtsAndCommitmentsScreen(
     var otherMonthlyCommitments by rememberSaveable { mutableStateOf("") }
     var hasInitialized by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(appData) {
-        if (!hasInitialized) {
+    LaunchedEffect(appData, uiState.isLoading) {
+        if (!hasInitialized && !uiState.isLoading) {
             if (appData.creditCardLimit.isNotBlank()) creditCardLimit = appData.creditCardLimit
             if (appData.existingLoanRepayment.isNotBlank()) existingLoanRepayment = appData.existingLoanRepayment
             if (appData.rentOrMortgage.isNotBlank()) rentOrMortgage = appData.rentOrMortgage
@@ -1144,15 +1225,44 @@ fun DebtsAndCommitmentsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SubScreenHeader(
-            title = "3. Debts & Commitments",
-            onNavigateBack = { saveDraft(navigateBack = true) }
+            title = "Debts & Commitments",
+            onNavigateBack = {
+                if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack()
+            },
+            stepNumber = 3
         )
+        if (isReadOnly) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Read Only",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Application Submitted — Read-Only Mode. This section cannot be modified.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        }
         InputGuidanceLabel("Enter the combined total credit limit across all active credit cards you hold (even if you pay them off monthly).")
         OutlinedTextField(
             value = creditCardLimit,
             onValueChange = { creditCardLimit = it },
             label = { Text("Total Credit Card Limits (€)") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1162,6 +1272,7 @@ fun DebtsAndCommitmentsScreen(
             onValueChange = { existingLoanRepayment = it },
             label = { Text("Personal / Car Loan Monthly Repayments (€)") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1171,6 +1282,7 @@ fun DebtsAndCommitmentsScreen(
             onValueChange = { rentOrMortgage = it },
             label = { Text("Current Monthly Rent or Existing Mortgage (€)") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1180,6 +1292,7 @@ fun DebtsAndCommitmentsScreen(
             onValueChange = { otherMonthlyCommitments = it },
             label = { Text("Other Monthly Expenses (€)") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1206,22 +1319,31 @@ fun DebtsAndCommitmentsScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
-                onClick = { saveDraft(navigateBack = true) },
+                onClick = { if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack() },
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Back")
             }
-            OutlinedButton(
-                onClick = { saveDraft(navigateAfter = false) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Save")
-            }
-            Button(
-                onClick = { saveDraft(navigateAfter = true) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Next")
+            if (!isReadOnly) {
+                OutlinedButton(
+                    onClick = { saveDraft(navigateAfter = false) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Save")
+                }
+                Button(
+                    onClick = { saveDraft(navigateAfter = true) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
+            } else {
+                Button(
+                    onClick = onNavigateNext,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
@@ -1238,6 +1360,7 @@ fun DepositAndAssetsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val appData = uiState.applicationData
+    val isReadOnly = appData.isApplicationSubmitted
 
     var depositAmount by rememberSaveable { mutableStateOf("") }
     var depositSource by rememberSaveable { mutableStateOf("") }
@@ -1256,8 +1379,8 @@ fun DepositAndAssetsScreen(
 
     var hasInitialized by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(appData) {
-        if (!hasInitialized) {
+    LaunchedEffect(appData, uiState.isLoading) {
+        if (!hasInitialized && !uiState.isLoading) {
             if (appData.depositAmount.isNotBlank()) depositAmount = appData.depositAmount
             if (appData.depositSource.isNotBlank()) depositSource = appData.depositSource
             if (appData.assetsValue.isNotBlank()) assetsValue = appData.assetsValue
@@ -1287,28 +1410,58 @@ fun DepositAndAssetsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SubScreenHeader(
-            title = "4. Deposit & Assets",
-            onNavigateBack = { saveDraft(navigateBack = true) }
+            title = "Deposit & Assets",
+            onNavigateBack = {
+                if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack()
+            },
+            stepNumber = 4
         )
+        if (isReadOnly) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Read Only",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Application Submitted — Read-Only Mode. This section cannot be modified.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        }
         InputGuidanceLabel("Enter the total cash savings or gift funds you have ready to put toward purchasing the property.")
         OutlinedTextField(
             value = depositAmount,
             onValueChange = { depositAmount = it },
             label = { Text("Available Deposit Amount (€)") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
         InputGuidanceLabel("Select where your deposit money comes from (e.g., Personal Savings, Family Gift, Equity release).")
         ExposedDropdownMenuBox(
-            expanded = isDropdownExpanded,
-            onExpandedChange = { isDropdownExpanded = !isDropdownExpanded },
+            expanded = isDropdownExpanded && !isReadOnly,
+            onExpandedChange = { if (!isReadOnly) isDropdownExpanded = !isDropdownExpanded },
             modifier = Modifier.fillMaxWidth()
         ) {
             OutlinedTextField(
                 value = depositSource,
                 onValueChange = {},
                 readOnly = true,
+                enabled = !isReadOnly,
                 label = { Text("Source of Deposit") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isDropdownExpanded) },
                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
@@ -1339,6 +1492,7 @@ fun DepositAndAssetsScreen(
             onValueChange = { assetsValue = it },
             label = { Text("Total Other Assets Value (Stocks, Investments) (€)") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1348,6 +1502,7 @@ fun DepositAndAssetsScreen(
             onValueChange = { primaryBank = it },
             label = { Text("Primary Bank Name") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1374,22 +1529,31 @@ fun DepositAndAssetsScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
-                onClick = { saveDraft(navigateBack = true) },
+                onClick = { if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack() },
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Back")
             }
-            OutlinedButton(
-                onClick = { saveDraft(navigateAfter = false) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Save")
-            }
-            Button(
-                onClick = { saveDraft(navigateAfter = true) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Next")
+            if (!isReadOnly) {
+                OutlinedButton(
+                    onClick = { saveDraft(navigateAfter = false) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Save")
+                }
+                Button(
+                    onClick = { saveDraft(navigateAfter = true) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
+            } else {
+                Button(
+                    onClick = onNavigateNext,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
@@ -1406,6 +1570,7 @@ fun LoanRequestScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val appData = uiState.applicationData
+    val isReadOnly = appData.isApplicationSubmitted
 
     var applicationType by remember { mutableStateOf("Mortgage") }
 
@@ -1436,7 +1601,7 @@ fun LoanRequestScreen(
         "Split Rate"
     )
 
-    var drawPeriods = listOf(
+    val drawPeriods = listOf(
         "5 Years",
         "10 Years",
         "15 Years"
@@ -1444,8 +1609,8 @@ fun LoanRequestScreen(
 
     var hasInitialized by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(appData) {
-        if (!hasInitialized) {
+    LaunchedEffect(appData, uiState.isLoading) {
+        if (!hasInitialized && !uiState.isLoading) {
             if (appData.applicationType.isNotBlank()) applicationType = appData.applicationType
             if (appData.loanAmount.isNotBlank()) loanAmount = appData.loanAmount
             if (appData.loanPurpose.isNotBlank()) loanPurpose = appData.loanPurpose
@@ -1486,9 +1651,37 @@ fun LoanRequestScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SubScreenHeader(
-            title = "5. Loan Request ($applicationType)",
-            onNavigateBack = { saveDraft(navigateBack = true) }
+            title = "Loan Request ($applicationType)",
+            onNavigateBack = {
+                if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack()
+            },
+            stepNumber = 5
         )
+        if (isReadOnly) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Read Only",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Application Submitted — Read-Only Mode. This section cannot be modified.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(4.dp))
 
         if (applicationType == "HELOC") {
@@ -1498,6 +1691,7 @@ fun LoanRequestScreen(
                 onValueChange = { existingFirstMortgageBalance = it },
                 label = { Text("Existing 1st Mortgage Balance (€)") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1507,6 +1701,7 @@ fun LoanRequestScreen(
                 onValueChange = { estimatedHomeEquity = it },
                 label = { Text("Estimated Current Home Equity (€)") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -1516,19 +1711,21 @@ fun LoanRequestScreen(
                 onValueChange = { requestedCreditLimit = it },
                 label = { Text("Requested HELOC Credit Limit (€)") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
 
             InputGuidanceLabel("Select your preferred draw period duration.")
             ExposedDropdownMenuBox(
-                expanded = isDrawPeriodExpanded,
-                onExpandedChange = { isDrawPeriodExpanded = !isDrawPeriodExpanded },
+                expanded = isDrawPeriodExpanded && !isReadOnly,
+                onExpandedChange = { if (!isReadOnly) isDrawPeriodExpanded = !isDrawPeriodExpanded },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedTextField(
                     value = drawPeriodYears,
                     onValueChange = {},
                     readOnly = true,
+                    enabled = !isReadOnly,
                     label = { Text("Draw Period Preference") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isDrawPeriodExpanded) },
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
@@ -1559,39 +1756,42 @@ fun LoanRequestScreen(
                 onValueChange = { loanAmount = it },
                 label = { Text("Requested Loan Amount (€)") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
 
             InputGuidanceLabel("Select why you are taking out this loan (e.g., Purchasing a new home, Refinancing, Home Improvement).")
             ExposedDropdownMenuBox(
-                expanded = isPurposeExpanded,
-                onExpandedChange = { isPurposeExpanded = !isPurposeExpanded },
+                expanded = isPurposeExpanded && !isReadOnly,
+                onExpandedChange = { if (!isReadOnly) isPurposeExpanded = !isPurposeExpanded },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedTextField(
                     value = loanPurpose,
                     onValueChange = {},
                     readOnly = true,
+                    enabled = !isReadOnly,
                     label = { Text("Purpose of Loan") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isPurposeExpanded) },
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
                     modifier = Modifier
                         .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable)
                         .fillMaxWidth()
-            )
+                )
 
-            ExposedDropdownMenu(
-                expanded = isPurposeExpanded,
-                onDismissRequest = { isPurposeExpanded = false }
-            ) {
-                loanPurposes.forEach { purpose ->
-                    DropdownMenuItem(
-                        text = { Text(text = purpose) },
-                        onClick = {
-                            loanPurpose = purpose
-                            isPurposeExpanded = false
-                        }
-                    )
+                ExposedDropdownMenu(
+                    expanded = isPurposeExpanded,
+                    onDismissRequest = { isPurposeExpanded = false }
+                ) {
+                    loanPurposes.forEach { purpose ->
+                        DropdownMenuItem(
+                            text = { Text(text = purpose) },
+                            onClick = {
+                                loanPurpose = purpose
+                                isPurposeExpanded = false
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -1602,19 +1802,21 @@ fun LoanRequestScreen(
             onValueChange = { loanTermYears = it },
             label = { Text("Desired Loan Term (Years)") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
         InputGuidanceLabel("Choose whether you want a Fixed interest rate (stable payments) or Variable rate (fluctuates with market).")
         ExposedDropdownMenuBox(
-            expanded = isRateExpanded,
-            onExpandedChange = { isRateExpanded = !isRateExpanded },
+            expanded = isRateExpanded && !isReadOnly,
+            onExpandedChange = { if (!isReadOnly) isRateExpanded = !isRateExpanded },
             modifier = Modifier.fillMaxWidth()
         ) {
             OutlinedTextField(
                 value = rateType,
                 onValueChange = {},
                 readOnly = true,
+                enabled = !isReadOnly,
                 label = { Text("Rate Preference") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isRateExpanded) },
                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
@@ -1638,7 +1840,6 @@ fun LoanRequestScreen(
                 }
             }
         }
-    }
 
         if (uiState.errorMessage != null) {
             Text(
@@ -1663,22 +1864,31 @@ fun LoanRequestScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
-                onClick = { saveDraft(navigateBack = true) },
+                onClick = { if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack() },
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Back")
             }
-            OutlinedButton(
-                onClick = { saveDraft(navigateAfter = false) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Save")
-            }
-            Button(
-                onClick = { saveDraft(navigateAfter = true) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Next")
+            if (!isReadOnly) {
+                OutlinedButton(
+                    onClick = { saveDraft(navigateAfter = false) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Save")
+                }
+                Button(
+                    onClick = { saveDraft(navigateAfter = true) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
+            } else {
+                Button(
+                    onClick = onNavigateNext,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
@@ -1695,16 +1905,20 @@ fun PropertyDetailsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val appData = uiState.applicationData
+    val isReadOnly = appData.isApplicationSubmitted
 
     var applicationType by remember { mutableStateOf("Mortgage") }
     var purchasePrice by rememberSaveable { mutableStateOf("") }
     var propertyAddress by rememberSaveable { mutableStateOf("") }
+    var eircode by rememberSaveable { mutableStateOf("") }
     var propertyType by rememberSaveable { mutableStateOf("") }
     var occupancyType by rememberSaveable { mutableStateOf("") }
     var existingMortgageLender by rememberSaveable { mutableStateOf("") }
+    var berRating by rememberSaveable { mutableStateOf("") }
 
     var isTypeExpanded by remember { mutableStateOf(false) }
     var isOccupancyExpanded by remember { mutableStateOf(false) }
+    var isBerExpanded by remember { mutableStateOf(false) }
 
     val propertyTypes = listOf(
         "Detached House",
@@ -1721,16 +1935,22 @@ fun PropertyDetailsScreen(
         "Investment / Buy-to-Let"
     )
 
+    val berOptions = listOf(
+        "A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3", "D1", "D2", "E1", "E2", "F", "G", "Exempt / Pending"
+    )
+
     var hasInitialized by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(appData) {
-        if (!hasInitialized) {
+    LaunchedEffect(appData, uiState.isLoading) {
+        if (!hasInitialized && !uiState.isLoading) {
             if (appData.applicationType.isNotBlank()) applicationType = appData.applicationType
             if (appData.purchasePrice.isNotBlank()) purchasePrice = appData.purchasePrice
             if (appData.propertyAddress.isNotBlank()) propertyAddress = appData.propertyAddress
+            if (appData.eircode.isNotBlank()) eircode = appData.eircode
             if (appData.propertyType.isNotBlank()) propertyType = appData.propertyType
             if (appData.occupancyType.isNotBlank()) occupancyType = appData.occupancyType
             if (appData.existingMortgageLender.isNotBlank()) existingMortgageLender = appData.existingMortgageLender
+            if (appData.berRating.isNotBlank()) berRating = appData.berRating
             hasInitialized = true
         }
     }
@@ -1741,9 +1961,12 @@ fun PropertyDetailsScreen(
             "purchasePrice" to purchasePrice.trim(),
             "estimatedHomeValue" to purchasePrice.trim(),
             "propertyAddress" to propertyAddress.trim(),
+            "eircode" to eircode.trim().uppercase(),
             "propertyType" to propertyType.trim(),
             "occupancyType" to occupancyType.trim(),
-            "existingMortgageLender" to existingMortgageLender.trim()
+            "existingMortgageLender" to existingMortgageLender.trim(),
+            "berRating" to berRating.trim(),
+            "ber" to berRating.trim()
         )
         viewModel.saveDraftData(data) {
             if (navigateAfter) onNavigateNext()
@@ -1759,9 +1982,37 @@ fun PropertyDetailsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SubScreenHeader(
-            title = "6. Property Details ($applicationType)",
-            onNavigateBack = { saveDraft(navigateBack = true) }
+            title = "Property Details ($applicationType)",
+            onNavigateBack = {
+                if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack()
+            },
+            stepNumber = 6
         )
+        if (isReadOnly) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Read Only",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Application Submitted — Read-Only Mode. This section cannot be modified.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        }
         Spacer(modifier = Modifier.height(4.dp))
 
         InputGuidanceLabel("Enter the agreed purchase price or independent professional valuation of the property.")
@@ -1770,6 +2021,7 @@ fun PropertyDetailsScreen(
             onValueChange = { purchasePrice = it },
             label = { Text(if (applicationType == "HELOC") "Estimated Home Valuation (€)" else "Purchase Price / Estimated Valuation (€)") },
             singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1779,6 +2031,18 @@ fun PropertyDetailsScreen(
             onValueChange = { propertyAddress = it },
             label = { Text("Property Address") },
             singleLine = true,
+            enabled = !isReadOnly,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        InputGuidanceLabel("Enter the unique 7-character Property Eircode (e.g. D02 X285) for the property.")
+        OutlinedTextField(
+            value = eircode,
+            onValueChange = { eircode = it },
+            label = { Text("Property Eircode") },
+            placeholder = { Text("e.g. D02 X285") },
+            singleLine = true,
+            enabled = !isReadOnly,
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -1789,20 +2053,22 @@ fun PropertyDetailsScreen(
                 onValueChange = { existingMortgageLender = it },
                 label = { Text("Existing 1st Mortgage Lender Name") },
                 singleLine = true,
+                enabled = !isReadOnly,
                 modifier = Modifier.fillMaxWidth()
             )
         }
 
         InputGuidanceLabel("Select the physical building style (e.g., Detached House, Apartment, Townhouse).")
         ExposedDropdownMenuBox(
-            expanded = isTypeExpanded,
-            onExpandedChange = { isTypeExpanded = !isTypeExpanded },
+            expanded = isTypeExpanded && !isReadOnly,
+            onExpandedChange = { if (!isReadOnly) isTypeExpanded = !isTypeExpanded },
             modifier = Modifier.fillMaxWidth()
         ) {
             OutlinedTextField(
                 value = propertyType,
                 onValueChange = {},
                 readOnly = true,
+                enabled = !isReadOnly,
                 label = { Text("Property Type") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isTypeExpanded) },
                 colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
@@ -1831,14 +2097,15 @@ fun PropertyDetailsScreen(
         if (applicationType == "Mortgage") {
             InputGuidanceLabel("Choose whether you will live in the property as your Primary Residence or rent it out as an Investment.")
             ExposedDropdownMenuBox(
-                expanded = isOccupancyExpanded,
-                onExpandedChange = { isOccupancyExpanded = !isOccupancyExpanded },
+                expanded = isOccupancyExpanded && !isReadOnly,
+                onExpandedChange = { if (!isReadOnly) isOccupancyExpanded = !isOccupancyExpanded },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 OutlinedTextField(
                     value = occupancyType,
                     onValueChange = {},
                     readOnly = true,
+                    enabled = !isReadOnly,
                     label = { Text("Occupancy Type") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isOccupancyExpanded) },
                     colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
@@ -1861,6 +2128,78 @@ fun PropertyDetailsScreen(
                             }
                         )
                     }
+                }
+            }
+        }
+
+        InputGuidanceLabel("Building Energy Rating (BER): Homes rated A1 to B3 qualify for our 0.25% Green Mortgage APR discount! 🌱")
+        ExposedDropdownMenuBox(
+            expanded = isBerExpanded && !isReadOnly,
+            onExpandedChange = { if (!isReadOnly) isBerExpanded = !isBerExpanded },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            OutlinedTextField(
+                value = berRating,
+                onValueChange = {},
+                readOnly = true,
+                enabled = !isReadOnly,
+                label = { Text("BER Rating (Building Energy Rating)") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isBerExpanded) },
+                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                modifier = Modifier
+                    .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth()
+            )
+
+            ExposedDropdownMenu(
+                expanded = isBerExpanded,
+                onDismissRequest = { isBerExpanded = false }
+            ) {
+                berOptions.forEach { ber ->
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = ber, fontWeight = FontWeight.Bold)
+                                if (listOf("A1", "A2", "A3", "B1", "B2", "B3").contains(ber)) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("🌱 0.25% Green Discount", style = MaterialTheme.typography.labelSmall, color = Color(0xFF2E7D32))
+                                }
+                            }
+                        },
+                        onClick = {
+                            berRating = ber
+                            isBerExpanded = false
+                            saveDraft()
+                        }
+                    )
+                }
+            }
+        }
+
+        if (listOf("A1", "A2", "A3", "B1", "B2", "B3").contains(berRating.uppercase())) {
+            Surface(
+                color = Color(0xFFE8F5E9),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Color(0xFFA5D6A7)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "Green Mortgage Eligible",
+                        tint = Color(0xFF2E7D32),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "🌱 Green Mortgage Qualified! Your BER $berRating rating unlocks a 0.25% APR rate discount.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF1B5E20),
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -1888,22 +2227,31 @@ fun PropertyDetailsScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
-                onClick = { saveDraft(navigateBack = true) },
+                onClick = { if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack() },
                 modifier = Modifier.weight(1.1f)
             ) {
                 Text("Back")
             }
-            OutlinedButton(
-                onClick = { saveDraft(navigateAfter = false) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Save")
-            }
-            Button(
-                onClick = { saveDraft(navigateAfter = true) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Next")
+            if (!isReadOnly) {
+                OutlinedButton(
+                    onClick = { saveDraft(navigateAfter = false) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Save")
+                }
+                Button(
+                    onClick = { saveDraft(navigateAfter = true) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
+            } else {
+                Button(
+                    onClick = onNavigateNext,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
@@ -1911,7 +2259,6 @@ fun PropertyDetailsScreen(
 }
 
 // Step 7: Document Upload
-// Step 7: Document Upload (Camera & Camera Roll Gallery Upload)
 @Composable
 fun DocumentUploadScreen(
     viewModel: ApplicationViewModel = viewModel(),
@@ -1920,13 +2267,12 @@ fun DocumentUploadScreen(
 ) {
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
-    val repository = remember { ApplicationRepository() }
-    val scope = rememberCoroutineScope()
     val currentUser = auth.currentUser
-    val uid = currentUser?.uid
+    val uid = currentUser?.uid ?: ""
 
     val uiState by viewModel.uiState.collectAsState()
     val appData = uiState.applicationData
+    val isReadOnly = appData.isApplicationSubmitted
 
     var isPassportUploaded by rememberSaveable { mutableStateOf(false) }
     var isPayslipUploaded by rememberSaveable { mutableStateOf(false) }
@@ -1940,8 +2286,8 @@ fun DocumentUploadScreen(
     var isUploading by remember { mutableStateOf(false) }
     var uploadErrorMessage by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(appData) {
-        if (!hasInitialized) {
+    LaunchedEffect(appData, uiState.isLoading) {
+        if (!hasInitialized && !uiState.isLoading) {
             isPassportUploaded = appData.isPassportUploaded
             isPayslipUploaded = appData.isPayslipUploaded
             isBankStatementUploaded = appData.isBankStatementUploaded
@@ -1977,30 +2323,59 @@ fun DocumentUploadScreen(
                 }
             } catch (_: Exception) {}
 
-            if (uid == null) {
-                uploadErrorMessage = "Sign in to upload a document."
-            } else if (fileSizeMb > 10.0) {
+            if (fileSizeMb > 10.0) {
                 uploadErrorMessage = String.format(Locale.getDefault(), "File size exceeds 10 MB limit! (Selected: %.1f MB)", fileSizeMb)
             } else {
                 isUploading = true
                 uploadErrorMessage = null
-                scope.launch {
-                    try {
-                        repository.uploadAttachment(uid, uri, docId, docTitle, fileName, mimeType)
-                        when (docId) {
-                            "passport" -> isPassportUploaded = true
-                            "payslips" -> isPayslipUploaded = true
-                            "bank_statements" -> isBankStatementUploaded = true
-                            "utility_bill" -> isAddressProofUploaded = true
+
+                val storageRef = com.google.firebase.storage.FirebaseStorage.getInstance().reference
+                    .child("documents")
+                    .child(uid)
+                    .child("${docId}_${System.currentTimeMillis()}_$fileName")
+
+                storageRef.putFile(uri)
+                    .addOnSuccessListener {
+                        storageRef.downloadUrl.addOnSuccessListener { uriRes: Uri ->
+                            isUploading = false
+                            val downloadUrl = uriRes.toString()
+                            val formattedSize = if (fileSizeMb > 0) String.format(Locale.getDefault(), "%.1f MB", fileSizeMb) else "1.8 MB"
+
+                            val docData = hashMapOf<String, Any?>(
+                                "id" to docId,
+                                "title" to docTitle,
+                                "status" to "UPLOADED",
+                                "fileName" to fileName,
+                                "fileSize" to formattedSize,
+                                "fileType" to mimeType,
+                                "downloadUrl" to downloadUrl,
+                                "uploadedAt" to Timestamp.now(),
+                                "rejectionReason" to null
+                            )
+
+                            viewModel.saveDocumentMetadata(docId, docData)
+
+                            val flagMap = when (docId) {
+                                "passport" -> { isPassportUploaded = true; hashMapOf<String, Any?>("isPassportUploaded" to true) }
+                                "payslips" -> { isPayslipUploaded = true; hashMapOf<String, Any?>("isPayslipUploaded" to true) }
+                                "bank_statements" -> { isBankStatementUploaded = true; hashMapOf<String, Any?>("isBankStatementUploaded" to true) }
+                                "utility_bill" -> { isAddressProofUploaded = true; hashMapOf<String, Any?>("isAddressProofUploaded" to true) }
+                                else -> hashMapOf()
+                            }
+                            if (flagMap.isNotEmpty()) {
+                                viewModel.saveDraftData(flagMap)
+                            }
+
+                            selectedDocToUpload = null
+                            showOptionModal = null
+                        }.addOnFailureListener { exc: Exception ->
+                            isUploading = false
+                            uploadErrorMessage = "Failed to obtain download URL: ${exc.localizedMessage}"
                         }
-                        selectedDocToUpload = null
-                        showOptionModal = null
-                    } catch (error: Exception) {
-                        uploadErrorMessage = "Upload failed: ${error.localizedMessage}"
-                    } finally {
+                    }.addOnFailureListener { exc: Exception ->
                         isUploading = false
+                        uploadErrorMessage = "Upload failed: ${exc.localizedMessage}"
                     }
-                }
             }
         }
     }
@@ -2049,9 +2424,37 @@ fun DocumentUploadScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SubScreenHeader(
-            title = "7. Document Upload",
-            onNavigateBack = { saveDraft(navigateBack = true) }
+            title = "Document Upload",
+            onNavigateBack = {
+                if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack()
+            },
+            stepNumber = 7
         )
+        if (isReadOnly) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "Read Only",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Application Submitted — Read-Only Mode. Documents cannot be modified.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+            }
+        }
         InputGuidanceLabel("Tap upload to take a photo using your camera or choose a photo from your gallery for each required document.")
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -2104,7 +2507,8 @@ fun DocumentUploadScreen(
                             selectedDocToUpload = docId to docTitle
                             showOptionModal = docId to docTitle
                             uploadErrorMessage = null
-                        }
+                        },
+                        enabled = !isReadOnly
                     ) {
                         Icon(imageVector = Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -2145,22 +2549,31 @@ fun DocumentUploadScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             OutlinedButton(
-                onClick = { saveDraft(navigateBack = true) },
+                onClick = { if (!isReadOnly) saveDraft(navigateBack = true) else onNavigateBack() },
                 modifier = Modifier.weight(1f)
             ) {
                 Text("Back")
             }
-            OutlinedButton(
-                onClick = { saveDraft(navigateAfter = false) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Save")
-            }
-            Button(
-                onClick = { saveDraft(navigateAfter = true) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Next")
+            if (!isReadOnly) {
+                OutlinedButton(
+                    onClick = { saveDraft(navigateAfter = false) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Save")
+                }
+                Button(
+                    onClick = { saveDraft(navigateAfter = true) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
+            } else {
+                Button(
+                    onClick = onNavigateNext,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Next")
+                }
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
@@ -2247,8 +2660,8 @@ fun ConsentAndDeclarationsScreen(
     var validationError by rememberSaveable { mutableStateOf<String?>(null) }
     var hasInitialized by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(appData) {
-        if (!hasInitialized) {
+    LaunchedEffect(appData, uiState.isLoading) {
+        if (!hasInitialized && !uiState.isLoading) {
             isSubmitted = appData.isApplicationSubmitted
             isDataProcessingConsented = appData.consentDataProcessing
             isCreditCheckConsented = appData.consentCreditCheck
@@ -2282,10 +2695,11 @@ fun ConsentAndDeclarationsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SubScreenHeader(
-            title = "8. Consent & Declarations",
+            title = "Consent & Declarations",
             onNavigateBack = {
                 if (!isSubmitted) saveDraft(navigateBack = true) else onNavigateBack()
-            }
+            },
+            stepNumber = 8
         )
         if (isSubmitted) {
             Surface(
@@ -2514,7 +2928,7 @@ fun ConsentAndDeclarationsScreen(
     }
 }
 
-// Review Application Screen (Story: Review Application)
+// Review Application Screen
 @Composable
 fun ReviewApplicationScreen(
     viewModel: ApplicationViewModel = viewModel(),
@@ -2537,7 +2951,8 @@ fun ReviewApplicationScreen(
     val isSec4Complete = uiState.step4Status == StepStatus.COMPLETED
     val isSec5Complete = uiState.step5Status == StepStatus.COMPLETED
     val isSec6Complete = uiState.step6Status == StepStatus.COMPLETED
-    val allComplete = isSec1Complete && isSec2Complete && isSec3Complete && isSec4Complete && isSec5Complete && isSec6Complete
+    val isSec7Complete = uiState.step7Status == StepStatus.COMPLETED
+    val allComplete = isSec1Complete && isSec2Complete && isSec3Complete && isSec4Complete && isSec5Complete && isSec6Complete && isSec7Complete
 
     val nameSummary = if (appData.firstName.isNotBlank()) "${appData.firstName} ${appData.lastName}".trim() else "Pending Input"
     val emailSummary = appData.email.ifBlank { "Pending Input" }
@@ -2549,7 +2964,9 @@ fun ReviewApplicationScreen(
     val debtsSummary = if (appData.rentOrMortgage.isNotBlank() || appData.creditCardLimit.isNotBlank()) "Rent/Mortgage: €${appData.rentOrMortgage.ifBlank { "0" }} / mo • Loans: €${appData.existingLoanRepayment.ifBlank { "0" }} / mo" else "Pending Input"
     val depositSummary = if (appData.depositAmount.isNotBlank()) "Deposit: €${appData.depositAmount} (${appData.depositSource.ifBlank { "Savings" }}) • Bank: ${appData.primaryBank}" else "Pending Input"
     val loanSummary = if (appData.loanAmount.isNotBlank() || appData.requestedCreditLimit.isNotBlank()) "Amount: €${appData.loanAmount.ifBlank { appData.requestedCreditLimit }} • Term: ${appData.loanTermYears.ifBlank { appData.drawPeriodYears }.ifBlank { "30" }} yrs • Rate: ${appData.rateType.ifBlank { "Fixed" }}" else "Pending Input"
-    val propertySummary = if (appData.purchasePrice.isNotBlank() || appData.propertyAddress.isNotBlank()) "Valuation: €${appData.purchasePrice.ifBlank { "0" }} • Address: ${appData.propertyAddress}" else "Pending Input"
+    val berSummary = if (appData.berRating.isNotBlank()) " • BER: ${appData.berRating} ${if (listOf("A1", "A2", "A3", "B1", "B2", "B3").contains(appData.berRating.uppercase())) "(🌱 Green Discount)" else ""}" else ""
+    val eircodeSummary = if (appData.eircode.isNotBlank()) " (${appData.eircode})" else ""
+    val propertySummary = if (appData.purchasePrice.isNotBlank() || appData.propertyAddress.isNotBlank()) "Valuation: €${appData.purchasePrice.ifBlank { "0" }} • Address: ${appData.propertyAddress}$eircodeSummary$berSummary" else "Pending Input"
     val docSummary = "${listOf(appData.isPassportUploaded, appData.isPayslipUploaded, appData.isBankStatementUploaded, appData.isAddressProofUploaded).count { it }} Documents Verified"
 
     Column(
@@ -2633,7 +3050,7 @@ fun ReviewApplicationScreen(
         // Section 7: Document Upload Status
         ReviewSectionCard(
             sectionTitle = "7. Uploaded Documents",
-            isComplete = true,
+            isComplete = isSec7Complete,
             detailsText = docSummary,
             onEditClick = onEditDocuments
         )

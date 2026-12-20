@@ -2,6 +2,13 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    match /documents/{userId}/{fileName} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.size <= 10 * 1024 * 1024;
+    }
+
     function roleIs(role) {
       return request.auth != null && request.auth.token.get('role', 'applicant') == role;
     }
@@ -24,6 +31,7 @@ service firebase.storage {
             && firestore.exists(/databases/(default)/documents/applicationDrafts/$(userId)))
           : application(applicationId).createdBy == userId
             && application(applicationId).status == 'Applied');
+    }
     }
 
     match /mortgageApplications/{userId}/{applicationId}/{fileName} {

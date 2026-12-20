@@ -62,14 +62,14 @@ data class ChatMessage(
 // Secure broker & underwriting team messaging screen
 @Composable
 fun MessageScreen() {
+    val currentUser = FirebaseAuth.getInstance().currentUser
+    val userId = currentUser?.uid ?: ""
+
     var messageText by remember { mutableStateOf("") }
-    var activeApplicationId by remember { mutableStateOf("APP-2025") }
+    var activeApplicationId by remember { mutableStateOf(if (userId.isNotBlank()) "APP-${userId.take(6).uppercase()}" else "") }
     var unreadCount by remember { mutableStateOf(0) }
     val messages = remember { mutableStateListOf<ChatMessage>() }
     val listState = rememberLazyListState()
-
-    val currentUser = FirebaseAuth.getInstance().currentUser
-    val userId = currentUser?.uid ?: "anonymous_user"
 
     // Fetch active application ID for linking
     LaunchedEffect(userId) {

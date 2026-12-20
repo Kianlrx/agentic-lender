@@ -2,48 +2,46 @@
 
 Agentic Lender is a native Android prototype for retail borrowers applying for a Mortgage or Home Equity Line of Credit (HELOC). It is built with Kotlin, Jetpack Compose, Firebase Authentication, and Cloud Firestore.
 
-The app lets borrowers create an account, complete a loan application, upload documents, chat with a broker and track their application status. 
+The app lets borrowers create an account, complete a loan application, upload documents, chat with a broker, and track their application status in real-time.
 
 ## Key Features
 
-- Email and password signup, login, password rest and email verification
-- Borrower profile store in Firebase
-- Mortgage or HELOC application
-- One active application at a time
-- Save application draft at any time
-- Review screen before submission
-- Estimated borrowign capacity and monthly repayments
-- LTI,DTI and LTV calculations
-- Prototype risk level - Low, Medium or High
-- AI property valuation and price comparision
-- Document status tracking
-- Real-time chat with an assigned broker
+- Email and password signup, login, password reset, and email verification
+- Borrower profile stored in Firebase (`users/{uid}`)
+- Mortgage or HELOC application workflow with multi-step validation
+- Single active application tracking per user
+- Draft auto-saving and instant resume
+- Detailed review screen before final submission
+- Estimated borrowing capacity and monthly repayment calculator
+- LTI, DTI, and LTV ratio calculations
+- Prototype risk level scoring (Low, Medium, or High)
+- BER rating selection for Green Mortgage 0.25% APR rate discount
+- AI property valuation and market price comparison
+- Document status tracking (Passport, Payslips, Bank Statements, Utility Bills)
+- Real-time chat messaging with an assigned broker
 
 ## Application Stages
-- Draft - Application is being completed
-- Applied - Application has been submitted
-- AI Deliberate - AI is reviewing the applicaiton
-- Conditionally Approved - Approved pending more documents
-- Underwriter Approved - Financial details have been verificed
-- Final Approval - Ready for funding
-- Closed - Mortgage process is complete
-- Declined - Application was not approved
-  
+
+- **Draft** — Application form is actively being filled out
+- **Applied** — Application submitted for processing
+- **AI Deliberate** — AI Engine is assessing loan risk and property valuation
+- **Conditionally Approved** — Approved pending additional documentation
+- **Underwriter Approved** — Financial details verified by an underwriter
+- **Final Approval** — Application approved and ready for funding
+- **Closed** — Mortgage setup complete
+- **Declined** — Application was not approved
+
 ## Requirements
 
-- Android Studio with the Android SDK and a compatible JDK (the project
-  configures a Java 25 Gradle daemon toolchain). You do not need to install
-  Gradle separately; the checked-in Gradle wrapper downloads and runs it.
-- An Android emulator or device with API level 34 or later
-- Firebase setup completed as described in [the Firebase README](../firebase/README.md)
+- Android Studio with the Android SDK and Java 17/21+ JDK. You do not need to install Gradle separately; the checked-in Gradle wrapper manages setup automatically.
+- An Android emulator or physical device with API level 34 or later.
+- Firebase setup completed as described in [the Firebase README](../firebase/README.md).
 
-The checked-in `app/google-services.json` targets project `benchodlender` and
-package `com.example.agenticlender`.
+The checked-in `app/google-services.json` targets package `com.example.agenticlender`.
 
-## Open and run
+## Open and Run
 
-Open the `mobile-app` folder in Android Studio, allow Gradle sync to complete,
-then select the `app` run configuration and an emulator/device.
+Open the `mobile-app` folder in Android Studio, allow Gradle sync to complete, then select the `app` run configuration and an emulator/device.
 
 From PowerShell, the available build and test commands are:
 
@@ -53,13 +51,11 @@ cd mobile-app
 .\gradlew.bat assembleDebug
 ```
 
-## Firebase data
+## Firebase Data & Integration
 
-- Profiles: `users/{uid}`
-- Loan Application: `application/{uid}`
-- Messages: `chats/{uid}/messages/{messageId}`
-- Uploaded documents: `documents/{uid}/{docId}`
+- **User Profiles:** `users/{uid}`
+- **Loan Applications:** `applications/{uid}` and `applications/mobile-{uid}`
+- **Messages:** `chats/{uid}/messages/{messageId}`
+- **Uploaded Documents:** `documents/{uid}/{docId}` and `mortgageApplications/{uid}/mobile-{uid}/{fileName}`
 
-The mobile app currently does not submit loan applications to the web app's
-`applications` collection. See [the root README](../README.md) for the current
-integration boundaries.
+When a borrower submits an application, the app populates top-level metadata (`borrower`, `applicantEmail`, `phone`, `loanRequested`, `status`, `createdBy`) under `applications/{uid}` and `applications/mobile-{uid}`, making applications immediately visible to the web admin portal, underwriter review dashboard, and AI committee engine.

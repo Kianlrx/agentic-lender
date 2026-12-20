@@ -34,14 +34,14 @@ fun ApplicationTrackerScreen(
     val auth = remember { FirebaseAuth.getInstance() }
     val db = remember { FirebaseFirestore.getInstance() }
     val currentUser = auth.currentUser
-    val uid = currentUser?.uid ?: "default_user_id"
 
     val uiState by viewModel.uiState.collectAsState()
     val appData = uiState.applicationData
 
     var documentsCount by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(uid) {
+    LaunchedEffect(currentUser?.uid) {
+        val uid = currentUser?.uid ?: return@LaunchedEffect
         db.collection("users").document(uid).collection("documents").get()
             .addOnSuccessListener { snapshot ->
                 if (snapshot != null) {
@@ -120,7 +120,6 @@ fun ApplicationTrackerScreen(
             }
         }
 
-        // Hero Gradient Summary Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),

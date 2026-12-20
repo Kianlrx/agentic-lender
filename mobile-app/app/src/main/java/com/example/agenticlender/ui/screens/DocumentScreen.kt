@@ -33,7 +33,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -67,6 +66,8 @@ import androidx.core.content.FileProvider
 import com.example.agenticlender.data.ApplicationRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -90,6 +91,7 @@ data class DocumentItemData(
     var fileName: String? = null,
     var fileSize: String? = null,
     var fileType: String? = null,
+    var downloadUrl: String? = null,
     var rejectionReason: String? = null,
     var reviewedBy: String? = null
 )
@@ -183,25 +185,92 @@ fun DocumentsScreen(
                 }
             } catch (_: Exception) { }
 
-            val uid = currentUser?.uid
-            if (uid == null) {
-                uploadErrorMessage = "Sign in to upload a document."
-            } else if (fileSizeMb > 10.0) {
+            if (fileSizeMb > 10.0) {
                 uploadErrorMessage = String.format(Locale.getDefault(), "File size exceeds 10 MB limit! (Selected: %.1f MB)", fileSizeMb)
             } else {
+                // Upload directly to Firebase Storage
+                val uid = currentUser?.uid ?: ""
+                val docId = targetDoc.id
+                val storageRef = com.google.firebase.storage.FirebaseStorage.getInstance().reference
+                    .child("documents")
+                    .child(uid)
+                    .child("${docId}_${System.currentTimeMillis()}_$fileName")
+
                 isUploading = true
                 uploadErrorMessage = null
-                scope.launch {
-                    try {
-                        repository.uploadAttachment(uid, uri, targetDoc.id, targetDoc.title, fileName, mimeType)
-                        selectedDocToUpload = null
-                        showOptionModal = null
-                    } catch (error: Exception) {
-                        uploadErrorMessage = "Upload failed: ${error.localizedMessage}"
-                    } finally {
-                        isUploading = false
+
+                storageRef.putFile(uri)
+                    .addOnSuccessListener {
+                        storageRef.downloadUrl.addOnSuccessListener { uriRes: Uri ->
+                            isUploading = false
+                            val downloadUrl = uriRes.toString()
+                            val formattedSize = if (fileSizeMb > 0) String.format(Locale.getDefault(), "%.1f MB", fileSizeMb) else "1.8 MB"
+
+                            val docData = hashMapOf(
+                                "id" to docId,
+                                "title" to targetDoc.title,
+                                "status" to DocumentStatus.UPLOADED.name,
+                                "fileName" to fileName,
+                                "fileSize" to formattedSize,
+                                "fileType" to mimeType,
+                                "downloadUrl" to downloadUrl,
+                                "uploadedAt" to Timestamp.now(),
+                                "rejectionReason" to null
+                            )
+
+                            // Save details to Firestore database
+                            db.collection("users").document(uid).collection("documents").document(docId)
+                                .set(docData, SetOptions.merge())
+                            db.collection("applications").document(uid).collection("documents").document(docId)
+                                .set(docData, SetOptions.merge())
+
+                            // Update corresponding boolean flags on main application document for progress tracking
+                            val flagMap = when (docId) {
+                                "id_proof", "passport" -> hashMapOf<String, Any?>("isPassportUploaded" to true)
+                                "payslips" -> hashMapOf<String, Any?>("isPayslipUploaded" to true)
+                                "bank_statements" -> hashMapOf<String, Any?>("isBankStatementUploaded" to true)
+                                "address_proof", "utility_bill" -> hashMapOf<String, Any?>("isAddressProofUploaded" to true)
+                                else -> hashMapOf()
+                            }
+                            if (flagMap.isNotEmpty()) {
+                                db.collection("applications").document(uid).set(flagMap, SetOptions.merge())
+                            }
+
+                            db.collection("users").document(uid).get().addOnSuccessListener { uSnap ->
+                                val activeAppId = uSnap?.getString("activeApplicationId")
+                                if (!activeAppId.isNullOrBlank() && (activeAppId != uid)) {
+                                    db.collection("applications").document(activeAppId).collection("documents").document(docId)
+                                        .set(docData, SetOptions.merge())
+                                    if (flagMap.isNotEmpty()) {
+                                        db.collection("applications").document(activeAppId).set(flagMap, SetOptions.merge())
+                                    }
+                                }
+                            }
+
+                            // Update list on screen
+                            documents = documents.map { d ->
+                                if (d.id == docId) {
+                                    d.copy(
+                                        status = DocumentStatus.UPLOADED,
+                                        fileName = fileName,
+                                        fileSize = formattedSize,
+                                        fileType = mimeType,
+                                        downloadUrl = downloadUrl,
+                                        rejectionReason = null
+                                    )
+                                } else d
+                            }
+                            selectedDocToUpload = null
+                            showOptionModal = null
+                        }.addOnFailureListener { exc: Exception ->
+                            isUploading = false
+                            uploadErrorMessage = "Failed to obtain download URL: ${exc.localizedMessage}"
+                        }
                     }
-                }
+                    .addOnFailureListener { exc: Exception ->
+                        isUploading = false
+                        uploadErrorMessage = "Upload failed: ${exc.localizedMessage}"
+                    }
             }
         }
     }

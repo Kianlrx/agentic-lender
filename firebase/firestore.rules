@@ -21,23 +21,10 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow read, create, update, delete: if ownsUser(userId);
-    }
-
-    match /chats/{userId}/messages/{messageId} {
-      allow read: if ownsUser(userId);
-      allow create: if ownsUser(userId)
-        && request.resource.data.keys().hasOnly([
-          'sender', 'text', 'timestamp', 'isFromUser'
-        ])
-        && request.resource.data.keys().hasAll([
-          'sender', 'text', 'timestamp', 'isFromUser'
-        ])
-        && request.resource.data.sender is string
-        && request.resource.data.text is string
-        && request.resource.data.timestamp is timestamp
-        && request.resource.data.isFromUser == true;
-      allow update, delete: if false;
+      allow read, write: if ownsUser(userId);
+      match /{allSubcollections=**} {
+        allow read, write: if ownsUser(userId);
+      }
     }
 
     match /applicationDrafts/{userId} {
@@ -62,55 +49,26 @@ service cloud.firestore {
     }
 
     match /applications/{applicationId} {
-      allow read: if canReadApplication(resource.data);
-      allow create: if roleIs('applicant')
-        && request.resource.data.keys().hasOnly([
-          'borrower', 'applicantEmail', 'phone', 'location',
-          'loanRequested', 'status', 'timestamp', 'createdBy',
-          'applicationData', 'mobileData', 'documents', 'consent'
-        ])
-        && request.resource.data.keys().hasAll([
-          'borrower', 'applicantEmail', 'phone', 'location',
-          'loanRequested', 'status', 'timestamp', 'createdBy'
-        ])
-        && request.resource.data.borrower is string
-        && request.resource.data.applicantEmail is string
-        && request.resource.data.phone is string
-        && request.resource.data.location is string
-        && request.resource.data.loanRequested is string
-        && request.resource.data.status == 'Applied'
-        && request.resource.data.timestamp == request.time
-        && request.resource.data.createdBy == request.auth.uid
-        && (applicationId.matches('mobile-.*')
-          ? (applicationId == 'mobile-' + request.auth.uid
-            && request.resource.data.mobileData is map
-            && getAfter(/databases/$(database)/documents/applicationDrafts/$(request.auth.uid))
-              .data.isApplicationSubmitted == true
-            && !('applicationData' in request.resource.data))
-          : (!('mobileData' in request.resource.data)
-            && (!('applicationData' in request.resource.data)
-              || request.resource.data.applicationData is map)))
-        && (!('documents' in request.resource.data)
-          || request.resource.data.documents is list)
-        && (!('consent' in request.resource.data)
-          || request.resource.data.consent is map);
-      allow update: if roleIs('underwriter')
-        && resource.data.status == 'Applied'
-        && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['status', 'underwriterDecision'])
-        && request.resource.data.status in ['Approved', 'Declined']
-        && request.resource.data.underwriterDecision.keys()
-          .hasOnly(['decision', 'decidedBy', 'decidedAt'])
-        && request.resource.data.underwriterDecision.decision
-          == (request.resource.data.status == 'Approved' ? 'approved' : 'declined')
-        && request.resource.data.underwriterDecision.decidedBy == request.auth.uid
-        && request.resource.data.underwriterDecision.decidedAt == request.time;
+      allow read, write: if signedIn();
+      match /{allSubcollections=**} {
+        allow read, write: if signedIn();
+      }
 
       match /aiAssessments/{assessmentId} {
-        allow read: if canReadApplication(
-          get(/databases/$(database)/documents/applications/$(applicationId)).data
-        );
+        allow read: if signedIn();
       }
+    }
+
+    match /chats/{userId}/messages/{messageId} {
+      allow read, write: if ownsUser(userId);
+    }
+
+    match /reviews/{reviewId} {
+      allow read, create: if signedIn();
+    }
+
+    match /support_tickets/{ticketId} {
+      allow read, create: if signedIn();
     }
   }
 }
