@@ -2329,6 +2329,11 @@ fun DocumentUploadScreen(
                 isUploading = true
                 uploadErrorMessage = null
 
+                val storageRef = com.google.firebase.storage.FirebaseStorage.getInstance().reference
+                    .child("documents")
+                    .child(uid)
+                    .child("${docId}_${System.currentTimeMillis()}_$fileName")
+
                 storageRef.putFile(uri)
                     .addOnSuccessListener {
                         storageRef.downloadUrl.addOnSuccessListener { uriRes: Uri ->
@@ -2363,11 +2368,11 @@ fun DocumentUploadScreen(
 
                             selectedDocToUpload = null
                             showOptionModal = null
-                        }.addOnFailureListener { exc ->
+                        }.addOnFailureListener { exc: Exception ->
                             isUploading = false
                             uploadErrorMessage = "Failed to obtain download URL: ${exc.localizedMessage}"
                         }
-                    }.addOnFailureListener { exc ->
+                    }.addOnFailureListener { exc: Exception ->
                         isUploading = false
                         uploadErrorMessage = "Upload failed: ${exc.localizedMessage}"
                     }

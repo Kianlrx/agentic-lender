@@ -66,6 +66,8 @@ import androidx.core.content.FileProvider
 import com.example.agenticlender.data.ApplicationRepository
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
@@ -89,6 +91,7 @@ data class DocumentItemData(
     var fileName: String? = null,
     var fileSize: String? = null,
     var fileType: String? = null,
+    var downloadUrl: String? = null,
     var rejectionReason: String? = null,
     var reviewedBy: String? = null
 )
