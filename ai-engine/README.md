@@ -17,7 +17,8 @@ cd ai-engine
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python train_valuation.py          # generates the SYNTHETIC dataset and trains the valuation model
+python train_valuation.py          # downloads the Property Price Register, trains the valuation model,
+                                   # and refreshes data/market_context.json (PPR + ECB rates)
 copy .env.example .env             # then fill in whatever keys you have (all optional)
 ```
 
@@ -158,15 +159,18 @@ LLMs get the finished figures and are told not to recalculate them.
    estimate (the lowest of the LTI cap, stressed-DTI cap and deposit/LTV cap). Each figure is checked against
    its threshold, e.g. `DTI 44% exceeds limit 35%`. Any defaulted assumption (rate, term, first-time-buyer
    status) is listed as a warning.
-2. **Valuation Agent**: a `GradientBoostingRegressor` (trained on log price) estimates the property value
-   from type, floor area, bedrooms, bathrooms, year built, BER and county. It reports the difference from the
-   asking price (€ and %), LTV on the lower of asking price and estimate, and an overvaluation warning above
-   the limit. If property details are missing it returns `UNAVAILABLE` and hides the LTV and overvaluation
-   figures. **The training data is SYNTHETIC.** To use real data, change `load_dataset()` in
-   `al_ai/valuation_model.py` and run `python train_valuation.py --data <file.csv>`.
-3. **Market and Macro Researcher Agent**: reads `data/market_context.json` (county price trends and the rate
-   environment, with an `as_of` date) and turns it into 3–5 bullet points. It always says the context comes
-   from a static file and gives the file's date.
+2. **Valuation Agent**: a `HistGradientBoostingRegressor` (trained on log price) is trained on the last three
+   years of real sales from the [Property Price Register](https://www.propertypriceregister.ie) (full market
+   price only; new homes have VAT added back). The register only records county, Eircode, date, price and
+   new or second-hand, so the estimate is the **typical price for that kind of home in that Eircode area**,
+   not a valuation of the specific house: size, bedrooms, BER and condition are not in the data. Hold-out
+   error on the newest three months of sales is about 31%, so the overvaluation check and LTV use the top of
+   the normal range (estimate + that error) rather than the middle. It needs a property type, county and
+   Eircode; without them it returns `UNAVAILABLE` and pricing falls back to the purchase price.
+3. **Market and Macro Researcher Agent**: reads `data/market_context.json`, built by `train_valuation.py`
+   from the register (median price and 12-month change, nationally and per county) and the ECB (deposit
+   facility rate, and the average Irish rate on new mortgages for house purchase). It says where the figures
+   come from and their date, and warns when they are more than 90 days old.
 4. **Underwriting Strategist Agent**: a fixed Python rules baseline plus every available LLM vote
    independently (`APPROVE` / `APPROVE_WITH_CONDITIONS` / `REFER` / `DECLINE`, confidence, reasons,
    conditions). LLM replies must be valid JSON. A bad reply is retried once, then recorded as `ERROR`.
@@ -254,14 +258,15 @@ Without `FIRESTORE_EMULATOR_HOST` those tests are skipped.
 ```
 main.py                 CLI (argparse)
 watch.py                assesses new Firestore submissions automatically
-train_valuation.py      synthetic data + model training
+train_valuation.py      downloads the PPR, trains the model, refreshes market data
 config.yaml             thresholds, assumptions, model IDs
 al_ai/calculations.py   pure maths (tested)
 al_ai/models.py         Application, AgentOutput, CommitteeResult (Pydantic)
 al_ai/agents/           the four agents
 al_ai/committee.py      runs the agents in order; no I/O, so an API can reuse it
 al_ai/llm_clients.py    Ollama / Groq / Gemini wrappers, JSON validation + retry
-al_ai/valuation_model.py  scikit-learn pipeline, load_dataset() swap point
+al_ai/valuation_model.py  scikit-learn pipeline (county, Eircode area, new build, apartment)
+al_ai/real_data.py     Property Price Register and ECB downloads, market context
 al_ai/firestore_adapter.py  all Firestore access, saving assessments
 al_ai/web_form.py       web app mortgage form -> Application
 al_ai/mobile_form.py    mobile app application -> Application
@@ -280,5 +285,5 @@ al_ai/display.py        rich console output
   function (the calculations stay as tools, not LLM work). The four tasks run in a sequential `Crew`,
   matching `committee.py`. The vote combining in `strategist.combine()` stays in plain Python. This demo keeps
   a plain loop so every step is easy to explain and debug.
-- Replace the synthetic housing data with a real dataset (Daft.ie / Property Price Register).
-- Replace `market_context.json` with real CSO / Daft.ie figures.
+- Add size and bedrooms to the valuation (the register has neither; a listings dataset would be needed).
+- Refresh the market data on a schedule instead of by hand.

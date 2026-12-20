@@ -139,7 +139,8 @@ def from_web_form(app_id: str, doc: dict, card_pct: float = 0.03) -> Application
             notes.append("Property type 'House' valued as semi-detached (form has no house style)")
         prop |= {"property_type": prop_type, "floor_area_m2": num(form.get("floorArea")),
                  "bedrooms": num(form.get("bedrooms")), "year_built": num(form.get("yearBuilt")),
-                 "ber_rating": ber_rating, "county": county}
+                 "ber_rating": ber_rating, "county": county, "eircode": form.get("eircode") or None,
+                 "new_build": form.get("propertyStatus") == "New build"}
     else:
         notes.append("No property found yet (Approval in Principle): valuation skipped")
 
